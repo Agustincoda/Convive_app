@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+/*
+ * Identidad visual de Convive: «Romántica, pero prolija».
+ * Paleta frambuesa, vino y durazno sobre rubor. El texto es tinta vino, nunca negro.
+ */
+:root {
+  --frambuesa: #b8325a; /* botones y acciones */
+  --vino: #5a1f35; /* bloque de saldo */
+  --durazno: #e0795e; /* detalles */
+  --rubor: #fbf0f2; /* fondo */
+  --tinta: #3a1622; /* texto */
+  --superficie: #ffffff; /* tarjetas */
+  --tinta-suave: #7a5a64; /* textos secundarios */
+  --borde: #f0dde2;
+  --sobre-vino: #fbf0f2; /* texto sobre el bloque de saldo */
+  --sobre-frambuesa: #ffffff; /* texto de botones */
+}
+
+/* Modo oscuro: base casi negra con tono vino y rosa más luminoso. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --frambuesa: #f0809f;
+    --vino: #3b1a27;
+    --durazno: #f2a98a;
+    --rubor: #1a0f13;
+    --tinta: #fbf0f2;
+    --superficie: #26141b;
+    --tinta-suave: #c9a8b2;
+    --borde: #3b1a27;
+    --sobre-vino: #fbf0f2;
+    --sobre-frambuesa: #1a0f13;
+  }
+}
+
+@theme inline {
+  --color-frambuesa: var(--frambuesa);
+  --color-vino: var(--vino);
+  --color-durazno: var(--durazno);
+  --color-rubor: var(--rubor);
+  --color-tinta: var(--tinta);
+  --color-tinta-suave: var(--tinta-suave);
+  --color-superficie: var(--superficie);
+  --color-borde: var(--borde);
+  --color-sobre-vino: var(--sobre-vino);
+  --color-sobre-frambuesa: var(--sobre-frambuesa);
+
+  /* Fraunces para títulos y montos; Nunito para textos e interfaz. */
+  --font-titulo: var(--font-fraunces);
+  --font-sans: var(--font-nunito);
+}
+
+html {
+  font-size: 16px;
+}
+
+body {
+  background: var(--rubor);
+  color: var(--tinta);
+  font-family: var(--font-nunito), system-ui, sans-serif;
+}
+
+/* Entrada suave de cada paso del tutorial (solo si la persona no pidió reducir el movimiento). */
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

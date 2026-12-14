@@ -1,0 +1,203 @@
+"use client";
+
+import { useParams, useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+import { CampoMonto } from "@/components/campo-monto";
+import { useSesion } from "@/components/useSesion";
+import {
+  Boton,
+  BotonLink,
+  Campo,
+  Cargando,
+  Encabezado,
+  MensajeError,
+  Opciones,
+  Pantalla,
+  Tarjeta,
+  textoDeError,
+} from "@/components/ui";
+import { aplicar } from "@/lib/datos/almacen";
+import {
+  CATEGORIAS,
+  calcularPartes,
+  cargarGasto,
+  faltaParaProporcional,
+  integrantesDe,
+  miIdEn,
+  repartoSugerido,
+  type Estado,
+  type Grupo,
+  type TipoReparto,
+} from "@/lib/datos/modelo";
+import { formatearPesos, parsearMonto } from "@/lib/reparto";
+
+export function FormularioGasto() {
+  const { id } = useParams<{ id: string }>();
+  const sesion = useSesion();
+  if (!sesion) return <Cargando />;
+
+  const grupo = sesion.estado.grupos.find((g) => g.id === id);
+  const yo = grupo ? miIdEn(sesion.estado, grupo) : null;
+  if (!grupo || !yo) {
+    return (
+      <Pantalla centrada>
+        <Encabezado titulo="No encontramos este grupo" />
+        <BotonLink href="/inicio">Ir al inicio</BotonLink>
+      </Pantalla>
+    );
+  }
+  // Componente aparte para que sus estados arranquen con los datos del grupo ya cargados.
+  return <Formulario estado={sesion.estado} grupo={grupo} yo={yo} />;
+}
+
+function Formulario({ estado, grupo, yo }: { estado: Estado; grupo: Grupo; yo: string }) {
+  const router = useRouter();
+  const integrantes = integrantesDe(estado, grupo);
+  const nombre = (id: string) => (id === yo ? "Vos" : (integrantes.find((i) => i.id === id)?.nombre ?? ""));
+  const falta = faltaParaProporcional(estado, grupo);
+
+  const [descripcion, setDescripcion] = useState("");
+  const [monto, setMonto] = useState("");
+  const [categoria, setCategoria] = useState<string>("Súper");
+  const [pagadoPor, setPagadoPor] = useState(yo);
+  const [modo, setModo] = useState<TipoReparto>(() => repartoSugerido(estado, grupo));
+  const [porcentajes, setPorcentajes] = useState<Record<string, string>>(() => {
+    const parejo = Math.floor(100 / integrantes.length);
+    return Object.fromEntries(
+      integrantes.map((i, n) => [i.id, String(n === 0 ? 100 - parejo * (integrantes.length - 1) : parejo)]),
+    );
+  });
+  const [error, setError] = useState("");
+
+  const montoCentavos = monto.trim() ? parsearMonto(monto) : null;
+  const pctNumeros = Object.fromEntries(
+    Object.entries(porcentajes).map(([k, v]) => [k, Number(v.replace(",", ".")) || 0]),
+  );
+  const sumaPct = Math.round(Object.values(pctNumeros).reduce((s, v) => s + v, 0) * 100) / 100;
+
+  // Vista previa: cuánto pone cada uno, con la misma cuenta que se va a guardar.
+  let partes: Record<string, number> | null = null;
+  let motivoSinVista = "";
+  if (montoCentavos && montoCentavos > 0) {
+    try {
+      partes = calcularPartes(estado, grupo, montoCentavos, modo, pctNumeros);
+    } catch (e) {
+      motivoSinVista = textoDeError(e);
+    }
+  }
+
+  function guardar(e: FormEvent) {
+    e.preventDefault();
+    if (!monto.trim() || montoCentavos === null) {
+      return setError("Escribí el monto, por ejemplo 150.000.");
+    }
+    try {
+      aplicar((s, ent) =>
+        cargarGasto(
+          s,
+          grupo.id,
+          { descripcion, categoria, montoCentavos, pagadoPor, modo, porcentajes: pctNumeros },
+          ent,
+        ),
+      );
+      router.push(`/grupos/${grupo.id}`);
+    } catch (err) {
+      setError(textoDeError(err));
+    }
+  }
+
+  return (
+    <Pantalla>
+      <Encabezado volverA={`/grupos/${grupo.id}`} titulo="Nuevo gasto" bajada={grupo.nombre} />
+      <form onSubmit={guardar} className="flex flex-col gap-6">
+        <Campo
+          id="descripcion"
+          etiqueta="¿En qué fue?"
+          placeholder="Súper del sábado"
+          value={descripcion}
+          onChange={(e) => setDescripcion(e.target.value)}
+          maxLength={60}
+          autoFocus
+        />
+        <CampoMonto
+          id="monto"
+          etiqueta="¿Cuánto fue?"
+          placeholder="150.000"
+          valor={monto}
+          alCambiar={setMonto}
+        />
+        <Opciones
+          etiqueta="Categoría"
+          valor={categoria}
+          alCambiar={setCategoria}
+          opciones={CATEGORIAS.map((c) => ({ valor: c, texto: c }))}
+        />
+        {integrantes.length > 1 && (
+          <Opciones
+            etiqueta="¿Quién pagó?"
+            valor={pagadoPor}
+            alCambiar={setPagadoPor}
+            opciones={integrantes.map((i) => ({ valor: i.id, texto: nombre(i.id) }))}
+          />
+        )}
+        {integrantes.length > 1 && (
+          <div className="flex flex-col gap-2">
+            <Opciones<TipoReparto>
+              etiqueta="¿Cómo lo reparten?"
+              valor={modo}
+              alCambiar={setModo}
+              opciones={[
+                { valor: "proporcional", texto: "Según ingresos", deshabilitada: Boolean(falta) },
+                { valor: "igualitario", texto: "Partes iguales" },
+                { valor: "manual", texto: "A mano" },
+              ]}
+            />
+            {falta && <p className="text-sm text-tinta-suave">{falta}</p>}
+          </div>
+        )}
+
+        {modo === "manual" && integrantes.length > 1 && (
+          <Tarjeta className="flex flex-col gap-3">
+            <p className="font-semibold">¿Qué porcentaje pone cada uno?</p>
+            {integrantes.map((i) => (
+              <label key={i.id} className="flex items-center justify-between gap-3">
+                <span>{nombre(i.id)}</span>
+                <span className="flex items-center gap-1">
+                  <input
+                    inputMode="decimal"
+                    aria-label={`Porcentaje de ${nombre(i.id)}`}
+                    className="w-20 rounded-xl border border-borde bg-superficie px-3 py-2 text-right outline-none focus:border-frambuesa"
+                    value={porcentajes[i.id] ?? ""}
+                    onChange={(e) => setPorcentajes((p) => ({ ...p, [i.id]: e.target.value }))}
+                  />
+                  %
+                </span>
+              </label>
+            ))}
+            <p className={`text-sm ${sumaPct === 100 ? "text-tinta-suave" : "font-semibold text-frambuesa"}`}>
+              Suman {sumaPct} %{sumaPct === 100 ? "" : " (tienen que sumar 100 %)"}
+            </p>
+          </Tarjeta>
+        )}
+
+        {partes && integrantes.length > 1 && (
+          <Tarjeta className="flex flex-col gap-2">
+            <p className="font-semibold">Así queda</p>
+            <ul className="flex flex-col gap-1">
+              {integrantes.map((i) => (
+                <li key={i.id} className="flex justify-between">
+                  <span>{i.id === yo ? "Vos ponés" : `${i.nombre} pone`}</span>
+                  <span className="font-bold">{formatearPesos(partes[i.id] ?? 0, (partes[i.id] ?? 0) % 100 !== 0)}</span>
+                </li>
+              ))}
+            </ul>
+          </Tarjeta>
+        )}
+        {!partes && motivoSinVista && modo !== "manual" && <MensajeError>{motivoSinVista}</MensajeError>}
+
+        <MensajeError>{error}</MensajeError>
+        <Boton type="submit">Guardar gasto</Boton>
+      </form>
+    </Pantalla>
+  );
+}
