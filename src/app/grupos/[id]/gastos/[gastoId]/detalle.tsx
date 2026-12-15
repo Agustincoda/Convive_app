@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useState, useTransition } from "react";
 import { BarraSuperior } from "@/components/barra";
 import { useSesion } from "@/components/useSesion";
 import {
@@ -13,26 +13,27 @@ import {
   MontoGrande,
   Pantalla,
   Tarjeta,
-  textoDeError,
 } from "@/components/ui";
-import { aplicar } from "@/lib/datos/almacen";
 import {
-  TEXTO_REPARTO,
   avisarPago,
   borrarGasto,
   confirmarPago,
-  estadoDeParte,
-  integrantesDe,
-  miIdEn,
-  partesAPasar,
   rechazarPago,
-  type Entorno,
+  type Resultado,
+} from "@/lib/datos/acciones";
+import {
+  TEXTO_REPARTO,
+  estadoDeParte,
+  miIdEn,
+  nombreEn,
+  partesAPasar,
+  puedoBorrarGasto,
   type Estado,
   type EstadoParte,
   type GastoGuardado,
+  type Grupo,
   type Integrante,
 } from "@/lib/datos/modelo";
-import { MODO_PRUEBA } from "@/lib/prueba";
 import { formatearPesos } from "@/lib/reparto";
 
 export function DetalleGasto() {
@@ -54,48 +55,36 @@ export function DetalleGasto() {
     );
   }
 
-  return <Detalle estado={estado} gasto={gasto} integrantes={integrantesDe(estado, grupo)} yo={yo} />;
+  return <Detalle estado={estado} gasto={gasto} grupo={grupo} yo={yo} />;
 }
 
-function Detalle({
-  estado,
-  gasto,
-  integrantes,
-  yo,
-}: {
-  estado: Estado;
-  gasto: GastoGuardado;
-  integrantes: Integrante[];
-  yo: string;
-}) {
+function Detalle({ estado, gasto, grupo, yo }: { estado: Estado; gasto: GastoGuardado; grupo: Grupo; yo: string }) {
   const router = useRouter();
   const [error, setError] = useState("");
-  const persona = (id: string) => integrantes.find((i) => i.id === id);
-  const nombre = (id: string) => (id === yo ? "Vos" : (persona(id)?.nombre ?? "Alguien"));
-  const pagador = persona(gasto.pagadoPor);
+  // Mientras el servidor guarda, los botones se apagan (para no mandar dos veces lo mismo).
+  const [guardando, empezar] = useTransition();
+  const nombre = (id: string) => (id === yo ? "Vos" : nombreEn(grupo, id));
+  const pagador = grupo.integrantes.find((i) => i.id === gasto.pagadoPor);
   const fecha = new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "long" }).format(new Date(gasto.fecha));
   const aPasar = partesAPasar(gasto);
   const yoPague = gasto.pagadoPor === yo;
   const miParte = gasto.partes[yo] ?? 0;
 
-  /** Corre una operación y muestra el error si la hay. */
-  function hacer(op: (s: Estado, ent: Entorno) => Estado) {
-    try {
-      aplicar(op);
-      setError("");
-    } catch (e) {
-      setError(textoDeError(e));
-    }
+  /** Corre una acción del servidor y muestra el error si lo hay. Al volver, la pantalla ya tiene los datos nuevos. */
+  function hacer(accion: () => Promise<Resultado>, despues?: () => void) {
+    empezar(async () => {
+      const r = await accion();
+      setError(r.ok ? "" : r.error);
+      if (r.ok) despues?.();
+    });
   }
 
   function borrar() {
-    if (!window.confirm(`¿Borrar «${gasto.descripcion}»?`)) return;
-    try {
-      aplicar((s) => borrarGasto(s, gasto.id));
-      router.replace(`/grupos/${gasto.grupoId}`);
-    } catch (e) {
-      setError(textoDeError(e));
-    }
+    if (!window.confirm(`¿Borrar «${gasto.descripcion}» para todo el grupo? No se puede deshacer.`)) return;
+    hacer(
+      () => borrarGasto(gasto.id),
+      () => router.replace(`/grupos/${gasto.grupoId}`),
+    );
   }
 
   return (
@@ -110,23 +99,21 @@ function Detalle({
         <p>{yoPague ? "Pagaste vos" : `Pagó ${nombre(gasto.pagadoPor)}`}</p>
         <MontoGrande texto={formatearPesos(gasto.montoCentavos)} />
         {miParte > 0 && <p className="mt-3 text-sm opacity-80">Tu parte: {formatearPesos(miParte)}</p>}
+        {gasto.partes[yo] === undefined && (
+          <p className="mt-3 text-sm opacity-80">Es de antes de que te sumaras: no tenés parte.</p>
+        )}
       </section>
 
       <MensajeError>{error}</MensajeError>
 
       {/* Si pagó otra persona y tengo parte: cómo le paso la plata. */}
-      {!yoPague && miParte > 0 && pagador && (
+      {!yoPague && miParte > 0 && (
         <MiParte
           estadoParte={estadoDeParte(estado, gasto.id, yo)}
           monto={miParte}
-          pagador={pagador}
-          alAvisar={() => hacer((s, ent) => avisarPago(s, gasto.id, yo, ent))}
-          prueba={
-            !pagador.usuarioId && {
-              confirmar: () => hacer((s, ent) => confirmarPago(s, gasto.id, yo, gasto.pagadoPor, ent)),
-              rechazar: () => hacer((s, ent) => rechazarPago(s, gasto.id, yo, gasto.pagadoPor, ent)),
-            }
-          }
+          pagador={pagador ?? { nombre: nombreEn(grupo, gasto.pagadoPor), alias: "" }}
+          guardando={guardando}
+          alAvisar={() => hacer(() => avisarPago(gasto.id))}
         />
       )}
 
@@ -138,7 +125,6 @@ function Detalle({
           <ul className="flex flex-col divide-y divide-borde">
             {aPasar.map((p) => {
               const est = estadoDeParte(estado, gasto.id, p.de);
-              const deEsManual = !persona(p.de)?.usuarioId;
               return (
                 <li key={p.de} className="flex flex-col gap-2 py-3">
                   <div className="flex items-center justify-between gap-3">
@@ -150,39 +136,30 @@ function Detalle({
                     <div className="flex gap-2">
                       <Boton
                         className="flex-1 py-3!"
-                        onClick={() => hacer((s, ent) => confirmarPago(s, gasto.id, p.de, yo, ent))}
+                        disabled={guardando}
+                        onClick={() => hacer(() => confirmarPago(gasto.id, p.de))}
                       >
                         Sí, me llegó
                       </Boton>
                       <Boton
                         variante="secundario"
                         className="py-3!"
-                        onClick={() => hacer((s, ent) => rechazarPago(s, gasto.id, p.de, yo, ent))}
+                        disabled={guardando}
+                        onClick={() => hacer(() => rechazarPago(gasto.id, p.de))}
                       >
                         Todavía no
                       </Boton>
                     </div>
                   )}
                   {yoPague && est === "pendiente" && (
-                    <div className="flex flex-col gap-2">
-                      <Boton
-                        variante="secundario"
-                        className="py-3!"
-                        onClick={() => hacer((s, ent) => confirmarPago(s, gasto.id, p.de, yo, ent))}
-                      >
-                        Ya me pagó
-                      </Boton>
-                      {MODO_PRUEBA && deEsManual && (
-                        <ParaProbar>
-                          <Boton
-                            variante="suave"
-                            onClick={() => hacer((s, ent) => avisarPago(s, gasto.id, p.de, ent))}
-                          >
-                            Simular que {nombre(p.de)} avisó que te pagó
-                          </Boton>
-                        </ParaProbar>
-                      )}
-                    </div>
+                    <Boton
+                      variante="secundario"
+                      className="py-3!"
+                      disabled={guardando}
+                      onClick={() => hacer(() => confirmarPago(gasto.id, p.de))}
+                    >
+                      Ya me pagó
+                    </Boton>
                   )}
                 </li>
               );
@@ -191,15 +168,16 @@ function Detalle({
         </Tarjeta>
       )}
 
-      {estado.pagos.some((p) => p.gastoId === gasto.id) ? (
-        <p className="text-center text-sm text-tinta-suave">
-          Este gasto ya tiene pagos, así que no se puede borrar.
-        </p>
-      ) : (
-        <Boton variante="suave" onClick={borrar} className="self-center text-tinta-suave">
-          Borrar este gasto
-        </Boton>
-      )}
+      {gasto.cargadoPor === yo &&
+        (puedoBorrarGasto(estado, gasto) ? (
+          <Boton variante="suave" onClick={borrar} disabled={guardando} className="self-center text-tinta-suave">
+            Borrar este gasto
+          </Boton>
+        ) : (
+          <p className="text-center text-sm text-tinta-suave">
+            Este gasto ya tiene pagos, así que no se puede borrar.
+          </p>
+        ))}
     </Pantalla>
   );
 }
@@ -231,14 +209,14 @@ function MiParte({
   estadoParte,
   monto,
   pagador,
+  guardando,
   alAvisar,
-  prueba,
 }: {
   estadoParte: EstadoParte;
   monto: number;
-  pagador: Integrante;
+  pagador: Pick<Integrante, "nombre" | "alias">;
+  guardando: boolean;
   alAvisar: () => void;
-  prueba: false | { confirmar: () => void; rechazar: () => void };
 }) {
   if (estadoParte === "confirmado") {
     return (
@@ -253,16 +231,6 @@ function MiParte({
       <Tarjeta className="flex flex-col gap-3">
         <p className="font-semibold">Le avisaste a {pagador.nombre} que le pagaste.</p>
         <p className="text-sm text-tinta-suave">Cuando confirme que le llegó, este gasto queda saldado.</p>
-        {MODO_PRUEBA && prueba && (
-          <ParaProbar>
-            <Boton variante="suave" onClick={prueba.confirmar}>
-              Simular que {pagador.nombre} confirmó
-            </Boton>
-            <Boton variante="suave" onClick={prueba.rechazar}>
-              Simular que a {pagador.nombre} no le llegó
-            </Boton>
-          </ParaProbar>
-        )}
       </Tarjeta>
     );
   }
@@ -281,7 +249,9 @@ function MiParte({
       <p className="text-sm text-tinta-suave">
         Transferile desde tu banco o billetera. Convive no mueve plata.
       </p>
-      <Boton onClick={alAvisar}>Ya te pagué</Boton>
+      <Boton onClick={alAvisar} disabled={guardando}>
+        {guardando ? "Avisando…" : "Ya te pagué"}
+      </Boton>
     </Tarjeta>
   );
 }
@@ -310,16 +280,6 @@ function DatoCopiable({ etiqueta, valor, copiar }: { etiqueta: string; valor: st
       >
         {copiado ? "¡Copiado!" : "Copiar"}
       </button>
-    </div>
-  );
-}
-
-/** Caja punteada para los botones que simulan a los integrantes sin app (ver lib/prueba.ts). */
-function ParaProbar({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex flex-col items-start rounded-2xl border border-dashed border-durazno px-3 py-2">
-      <p className="text-xs font-semibold text-durazno">Para probar (todavía no tienen la app)</p>
-      {children}
     </div>
   );
 }

@@ -1,17 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
 import { BarraSuperior } from "@/components/barra";
+import { GuiaPrimerosPasos } from "@/components/guia";
 import { BotonLink, Cargando, Encabezado, Pantalla, Tarjeta } from "@/components/ui";
 import { useSesion } from "@/components/useSesion";
 import {
   LIMITE_GRUPOS,
   gastosDe,
-  integrantesDe,
   miIdEn,
+  nombreEn,
   pagosConfirmados,
+  pagosPorConfirmar,
   puedeCrearGrupo,
   type Estado,
   type Grupo,
@@ -21,14 +21,7 @@ import { cuentasConCadaUno, formatearPesos } from "@/lib/reparto";
 /** Mis grupos: la pantalla de inicio después de ingresar. */
 export default function MisGrupos() {
   const sesion = useSesion();
-  const router = useRouter();
-  // El tutorial se ve una vez: si todavía no lo vio (por ejemplo, cerró la app a la mitad), va primero.
-  const faltaTutorial = sesion !== null && !sesion.usuario.tutorialVisto;
-  useEffect(() => {
-    if (faltaTutorial) router.replace("/tutorial");
-  }, [faltaTutorial, router]);
-
-  if (!sesion || faltaTutorial) return <Cargando />;
+  if (!sesion) return <Cargando />;
 
   const { estado, usuario } = sesion;
   const { grupos } = estado;
@@ -46,6 +39,10 @@ export default function MisGrupos() {
         }
       />
 
+      <GuiaPrimerosPasos estado={estado} />
+
+      <PorConfirmar estado={estado} />
+
       {grupos.length > 0 && (
         <ul className="flex flex-col gap-3">
           {grupos.map((g) => (
@@ -55,9 +52,14 @@ export default function MisGrupos() {
       )}
 
       {puedeCrear ? (
-        <BotonLink href="/grupos/nuevo" variante={grupos.length ? "secundario" : "primario"}>
-          {grupos.length ? "+ Crear otro grupo" : "Crear mi grupo"}
-        </BotonLink>
+        <div className="flex flex-col gap-3">
+          <BotonLink href="/grupos/nuevo" variante={grupos.length ? "secundario" : "primario"}>
+            {grupos.length ? "+ Crear otro grupo" : "Crear mi grupo"}
+          </BotonLink>
+          <BotonLink href="/unirse" variante="secundario">
+            Tengo un código para unirme
+          </BotonLink>
+        </div>
       ) : (
         <Tarjeta className="flex flex-col gap-1">
           <p className="font-semibold">¿Querés otro grupo?</p>
@@ -70,6 +72,12 @@ export default function MisGrupos() {
           </Link>
         </Tarjeta>
       )}
+
+      {!puedeCrear && (
+        <BotonLink href="/unirse" variante="secundario">
+          Tengo un código para unirme
+        </BotonLink>
+      )}
     </Pantalla>
   );
 }
@@ -79,7 +87,7 @@ function TarjetaGrupo({ estado, grupo }: { estado: Estado; grupo: Grupo }) {
   const gastos = gastosDe(estado, grupo.id);
   const cuentas = yo ? cuentasConCadaUno(yo, gastos, pagosConfirmados(estado, grupo.id)) : {};
   const total = Object.values(cuentas).reduce((s, v) => s + v, 0);
-  const cantidad = integrantesDe(estado, grupo).length;
+  const cantidad = grupo.integrantes.length;
 
   let saldo: string;
   if (gastos.length === 0) saldo = "Todavía sin gastos";
@@ -105,5 +113,39 @@ function TarjetaGrupo({ estado, grupo }: { estado: Estado; grupo: Grupo }) {
         </span>
       </Link>
     </li>
+  );
+}
+
+/** Pagos que me avisaron y esperan que confirme. Hasta que haya notificaciones, se ven acá. */
+function PorConfirmar({ estado }: { estado: Estado }) {
+  const pagos = pagosPorConfirmar(estado);
+  if (pagos.length === 0) return null;
+  return (
+    <Tarjeta className="flex flex-col gap-3">
+      <h2 className="font-titulo text-xl font-semibold">Para confirmar</h2>
+      <ul className="flex flex-col divide-y divide-borde">
+        {pagos.map((p) => {
+          const grupo = estado.grupos.find((g) => g.id === p.grupoId);
+          const gasto = estado.gastos.find((g) => g.id === p.gastoId);
+          if (!grupo || !gasto) return null;
+          return (
+            <li key={`${p.gastoId}-${p.de}`}>
+              <Link href={`/grupos/${p.grupoId}/gastos/${p.gastoId}`} className="flex items-center justify-between gap-3 py-3">
+                <span className="min-w-0">
+                  <span className="block font-semibold">
+                    {nombreEn(grupo, p.de)} avisó que te pasó{" "}
+                    <span className="whitespace-nowrap">{formatearPesos(p.montoCentavos)}</span>
+                  </span>
+                  <span className="block truncate text-sm text-tinta-suave">
+                    {gasto.descripcion} · {grupo.nombre}
+                  </span>
+                </span>
+                <span className="shrink-0 font-semibold text-frambuesa">¿Te llegó? ›</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </Tarjeta>
   );
 }

@@ -1,29 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
 import { BarraSuperior } from "@/components/barra";
-import { CampoMonto } from "@/components/campo-monto";
+import { GuiaPrimerosPasos, marcarQueCompartio } from "@/components/guia";
 import { useSesion } from "@/components/useSesion";
+import { Boton, BotonLink, Cargando, Encabezado, MensajeError, MontoGrande, Pantalla, Tarjeta } from "@/components/ui";
+import { borrarGrupo, salirDeGrupo, type Resultado } from "@/lib/datos/acciones";
 import {
-  Boton,
-  BotonLink,
-  Campo,
-  Cargando,
-  Encabezado,
-  MensajeError,
-  MontoGrande,
-  Pantalla,
-  Tarjeta,
-  textoDeError,
-} from "@/components/ui";
-import { aplicar } from "@/lib/datos/almacen";
-import {
-  agregarIntegrante,
   gastosDe,
-  integrantesDe,
   miIdEn,
+  puedeSalir,
+  soyAnfitrion,
+  rutaDeInvitacion,
   pagosConfirmados,
   situacionPara,
   listaDeGastos,
@@ -35,12 +25,7 @@ import {
   type Integrante,
   type SituacionGasto,
 } from "@/lib/datos/modelo";
-import {
-  cuentasConCadaUno,
-  formatearPesos,
-  parsearMonto,
-  porcentajes,
-} from "@/lib/reparto";
+import { cuentasConCadaUno, formatearPesos } from "@/lib/reparto";
 
 export function VistaGrupo() {
   const { id } = useParams<{ id: string }>();
@@ -60,8 +45,11 @@ export function VistaGrupo() {
     );
   }
 
-  const integrantes = integrantesDe(estado, grupo);
-  const nombres = Object.fromEntries(integrantes.map((i) => [i.id, i.id === yo ? "Vos" : i.nombre]));
+  const integrantes = grupo.integrantes;
+  // También los que se fueron, para que sus gastos viejos sigan mostrando el nombre.
+  const nombres = Object.fromEntries(
+    [...grupo.seFueron, ...integrantes].map((i) => [i.id, i.id === yo ? "Vos" : i.nombre]),
+  );
   const gastos = gastosDe(estado, grupo.id);
   const lista = listaDeGastos(estado, grupo.id);
 
@@ -82,9 +70,11 @@ export function VistaGrupo() {
         grupo={grupo}
       />
 
+      <GuiaPrimerosPasos estado={estado} grupo={grupo} />
+
       <BotonLink href={`/grupos/${grupo.id}/gastos/nuevo`}>+ Cargar un gasto</BotonLink>
 
-      <Integrantes grupo={grupo} integrantes={integrantes} yo={yo} />
+      <Integrantes grupo={grupo} yo={yo} />
 
       <section className="flex flex-col gap-3">
         <h2 className="font-titulo text-xl font-semibold">Gastos</h2>
@@ -103,7 +93,9 @@ export function VistaGrupo() {
         )}
       </section>
 
-      <Saldados estado={estado} grupoId={grupo.id} yo={yo} nombres={nombres} />
+      <Saldados estado={estado} grupo={grupo} yo={yo} nombres={nombres} />
+
+      <SalirOBorrar estado={estado} grupo={grupo} />
     </Pantalla>
   );
 }
@@ -136,11 +128,11 @@ function BloqueSaldo({
   else if (total < 0) titulo = "En total tenés que pasar";
   else titulo = "En total quedan a mano";
 
-  // En pareja con todos los ingresos cargados, mostramos cuánto pone cada uno.
-  const conIngreso = integrantes.every((i) => i.ingresoCentavos);
+  // En pareja con todos los ingresos cargados, mostramos cuánto pone cada uno (lo calcula la base).
+  const conPorcentaje = integrantes.every((i) => i.porcentaje !== null);
   const pct =
-    grupo.tipo === "pareja" && integrantes.length >= 2 && conIngreso
-      ? porcentajes(Object.fromEntries(integrantes.map((i) => [i.id, i.ingresoCentavos ?? 0])))
+    grupo.tipo === "pareja" && integrantes.length >= 2 && conPorcentaje
+      ? Object.fromEntries(integrantes.map((i) => [i.id, i.porcentaje ?? 0]))
       : null;
 
   return (
@@ -171,142 +163,102 @@ function BloqueSaldo({
   );
 }
 
-function Integrantes({
-  grupo,
-  integrantes,
-  yo,
-}: {
-  grupo: Grupo;
-  integrantes: Integrante[];
-  yo: string;
-}) {
-  const soloYo = integrantes.length === 1;
-  const [abierto, setAbierto] = useState(false);
-  const [nombre, setNombre] = useState("");
-  const [ingreso, setIngreso] = useState("");
-  const [alias, setAlias] = useState("");
-  const [error, setError] = useState("");
-
-  function agregar(e: FormEvent) {
-    e.preventDefault();
-    const ingresoCentavos = ingreso.trim() ? parsearMonto(ingreso) : null;
-    if (ingreso.trim() && ingresoCentavos === null) {
-      return setError("Escribí el ingreso como un monto, por ejemplo 600.000.");
-    }
-    try {
-      aplicar((s, ent) => agregarIntegrante(s, grupo.id, { nombre, ingresoCentavos, alias }, ent));
-      setNombre("");
-      setIngreso("");
-      setAlias("");
-      setError("");
-      setAbierto(false);
-    } catch (err) {
-      setError(textoDeError(err));
-    }
-  }
-
+function Integrantes({ grupo, yo }: { grupo: Grupo; yo: string }) {
   return (
     <Tarjeta className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <h2 className="font-titulo text-xl font-semibold">
-          {grupo.tipo === "pareja" ? "Ustedes" : "Integrantes"}
-        </h2>
-        {!abierto && (
-          <Boton variante="suave" onClick={() => setAbierto(true)}>
-            + Sumar
-          </Boton>
-        )}
-      </div>
-
+      <h2 className="font-titulo text-xl font-semibold">{grupo.tipo === "pareja" ? "Ustedes" : "Integrantes"}</h2>
       <ul className="flex flex-wrap gap-2">
-        {integrantes.map((i) => (
+        {grupo.integrantes.map((i) => (
           <li key={i.id} className="rounded-full bg-rubor px-3 py-1.5 font-semibold">
             {i.id === yo ? `${i.nombre} (vos)` : i.nombre}
+            {i.id === grupo.anfitrion && grupo.integrantes.length > 1 && (
+              <span className="font-normal text-tinta-suave"> · administra</span>
+            )}
           </li>
         ))}
       </ul>
-
-      {soloYo && !abierto && (
-        <p className="text-sm text-tinta-suave">
-          Ya podés cargar gastos. Cuando quieras, sumá a {grupo.tipo === "pareja" ? "tu pareja" : "los demás"}.
-        </p>
-      )}
-
-      {abierto && (
-        <form onSubmit={agregar} className="flex flex-col gap-4 border-t border-borde pt-4">
-          <p className="text-sm text-tinta-suave">
-            Por ahora se suman a mano, para probar. Más adelante van a entrar con el código del grupo (
-            <span className="font-bold">{grupo.codigo}</span>).
-          </p>
-          <Campo
-            id="nombre-integrante"
-            etiqueta="Nombre"
-            placeholder="Juli"
-            value={nombre}
-            onChange={(e) => setNombre(e.target.value)}
-            maxLength={40}
-            autoFocus
-          />
-          <CampoMonto
-            id="ingreso-integrante"
-            etiqueta="Ingreso por mes (opcional)"
-            placeholder="600.000"
-            valor={ingreso}
-            alCambiar={setIngreso}
-            ayuda="Hace falta para repartir según lo que gana cada uno."
-          />
-          <Campo
-            id="alias-integrante"
-            etiqueta="Alias o CVU (opcional)"
-            placeholder="juli.mp"
-            value={alias}
-            onChange={(e) => setAlias(e.target.value)}
-            maxLength={60}
-          />
-          <MensajeError>{error}</MensajeError>
-          <div className="flex gap-2">
-            <Boton type="submit" className="flex-1">
-              Sumar
-            </Boton>
-            <Boton
-              variante="secundario"
-              onClick={() => {
-                setAbierto(false);
-                setError("");
-              }}
-            >
-              Cancelar
-            </Boton>
-          </div>
-        </form>
-      )}
+      <Invitar grupo={grupo} />
     </Tarjeta>
   );
 }
 
+/** Se suma gente compartiendo el link (o el código) del grupo. */
+function Invitar({ grupo }: { grupo: Grupo }) {
+  const [aviso, setAviso] = useState("");
+  const soloYo = grupo.integrantes.length === 1;
+  const aQuienes = grupo.tipo === "pareja" ? "a tu pareja, mandale" : "a los demás, mandales";
+
+  async function copiar(texto: string, listo: string) {
+    try {
+      await navigator.clipboard.writeText(texto);
+      setAviso(listo);
+      marcarQueCompartio();
+    } catch {
+      setAviso(`No pudimos copiarlo. El código es ${grupo.codigo}.`);
+    }
+  }
+
+  async function compartir() {
+    const url = `${window.location.origin}${rutaDeInvitacion(grupo.codigo)}`;
+    // En el celular abre el menú para mandarlo por WhatsApp, mail, etc.
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "Convive", text: `Sumate a «${grupo.nombre}» en Convive.`, url });
+        marcarQueCompartio();
+        return;
+      } catch (e) {
+        if (e instanceof DOMException && e.name === "AbortError") return; // cerró el menú
+      }
+    }
+    await copiar(url, "Copiamos el link. Pegalo en el chat.");
+  }
+
+  return (
+    <div id="invitar" className="flex scroll-mt-4 flex-col gap-3 border-t border-borde pt-4">
+      <p className="text-sm text-tinta-suave">
+        {soloYo
+          ? `Ya podés cargar gastos. Para sumar ${aQuienes} el link o el código del grupo:`
+          : "Para sumar a alguien más, mandale el link o el código del grupo:"}
+      </p>
+      <p className="font-titulo text-3xl font-semibold" aria-label={`Código: ${grupo.codigo.split("").join(" ")}`}>
+        {grupo.codigo}
+      </p>
+      <div className="flex flex-col gap-2">
+        <Boton onClick={compartir}>Compartir link</Boton>
+        <Boton variante="secundario" onClick={() => copiar(grupo.codigo, "Copiamos el código.")}>
+          Copiar código
+        </Boton>
+      </div>
+      <p role="status" className="text-sm font-semibold empty:hidden">
+        {aviso}
+      </p>
+      <p className="text-sm text-tinta-suave">
+        Quien se une ve los gastos del grupo. Mandáselo solo a quienes comparten los gastos con vos.
+      </p>
+    </div>
+  );
+}
 
 /**
- * Gastos ya saldados. Gratis ve los últimos 10; con Premium puede abrir el historial completo.
- * Los que no se muestran no se borran.
+ * Gastos ya saldados. Gratis ve los últimos 10 (el servidor no manda los demás); con Premium
+ * puede abrir el historial completo. Los que no se muestran no se borran.
  */
 function Saldados({
   estado,
-  grupoId,
+  grupo,
   yo,
   nombres,
 }: {
   estado: Estado;
-  grupoId: string;
+  grupo: Grupo;
   yo: string;
   nombres: Record<string, string>;
 }) {
   const [verTodos, setVerTodos] = useState(false);
   const premium = puedeVerHistorialCompleto(estado);
-  const { saldados, saldadosSinMostrar } = listaDeGastos(
-    estado,
-    grupoId,
-    premium && verTodos ? Infinity : SALDADOS_A_MOSTRAR,
-  );
+  const lista = listaDeGastos(estado, grupo.id, premium && verTodos ? Infinity : SALDADOS_A_MOSTRAR);
+  const saldados = lista.saldados;
+  const saldadosSinMostrar = premium ? lista.saldadosSinMostrar : grupo.saldadosOcultos;
   if (saldados.length === 0) return null;
 
   return (
@@ -363,7 +315,10 @@ function ItemGasto({
       etiqueta = { texto: "✓ Saldado", destacada: false };
       break;
     case "me_tienen_que_pasar":
-      etiqueta = { texto: `Falta que te pasen ${formatearPesos(situacion.montoCentavos)}`, destacada: true };
+      etiqueta =
+        situacion.avisados > 0
+          ? { texto: "Te avisaron que te pagaron: confirmalo", destacada: true }
+          : { texto: `Falta que te pasen ${formatearPesos(situacion.montoCentavos)}`, destacada: true };
       break;
     case "tengo_que_pasar":
       etiqueta = situacion.avisado
@@ -403,5 +358,63 @@ function ItemGasto({
         </p>
       </Link>
     </li>
+  );
+}
+
+/**
+ * Salir del grupo (solo sin nada pendiente) y, para quien lo administra, borrarlo.
+ * Las dos cosas las vuelve a revisar la base.
+ */
+function SalirOBorrar({ estado, grupo }: { estado: Estado; grupo: Grupo }) {
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const [guardando, empezar] = useTransition();
+  const anfitrion = soyAnfitrion(estado, grupo);
+  const soloYo = grupo.integrantes.length === 1;
+  const libre = puedeSalir(estado, grupo);
+
+  function hacer(pregunta: string, accion: () => Promise<Resultado>) {
+    if (!window.confirm(pregunta)) return;
+    empezar(async () => {
+      const r = await accion();
+      if (r.ok) router.replace("/inicio");
+      else setError(r.error);
+    });
+  }
+
+  const salir = () =>
+    hacer(
+      anfitrion
+        ? `¿Salir de «${grupo.nombre}»? Lo pasa a administrar quien está hace más tiempo.`
+        : `¿Salir de «${grupo.nombre}»? Para volver, te tienen que mandar el código de nuevo.`,
+      () => salirDeGrupo(grupo.id),
+    );
+  const borrar = () =>
+    hacer(
+      soloYo
+        ? `¿Borrar «${grupo.nombre}» con todos sus gastos? No se puede deshacer.`
+        : `¿Borrar «${grupo.nombre}» para todos? Se borran también todos sus gastos y no se puede deshacer.`,
+      () => borrarGrupo(grupo.id),
+    );
+
+  return (
+    <section className="mt-4 flex flex-col items-center gap-2 border-t border-borde pt-6">
+      <MensajeError>{error}</MensajeError>
+      {!soloYo &&
+        (libre ? (
+          <Boton variante="suave" onClick={salir} disabled={guardando} className="text-tinta-suave">
+            Salir del grupo
+          </Boton>
+        ) : (
+          <p className="text-center text-sm text-tinta-suave">
+            Para salir del grupo, primero tienen que quedar saldados los gastos en los que estás.
+          </p>
+        ))}
+      {anfitrion && (
+        <Boton variante="suave" onClick={borrar} disabled={guardando} className="text-tinta-suave">
+          Borrar el grupo
+        </Boton>
+      )}
+    </section>
   );
 }

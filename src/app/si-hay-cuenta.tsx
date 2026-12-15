@@ -2,16 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { useEstado } from "@/lib/datos/almacen";
-import { haySesion } from "@/lib/datos/modelo";
+import { useSesionDelServidor } from "@/components/proveedor-sesion";
 
-/** Si ya hay una sesión abierta en este dispositivo, la bienvenida no hace falta. */
+/** Si ya entró, la bienvenida no hace falta. (Si le falta el perfil, /inicio la manda a completarlo.) */
 export function SiHayCuentaIrAInicio() {
-  const estado = useEstado();
+  const { tipo } = useSesionDelServidor();
   const router = useRouter();
-  const hayCuenta = estado !== null && haySesion(estado);
   useEffect(() => {
-    if (hayCuenta) router.replace("/inicio");
-  }, [hayCuenta, router]);
+    if (tipo !== "sin_sesion") router.replace("/inicio");
+  }, [tipo, router]);
   return null;
 }

@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { BotonLink, MontoGrande, Pantalla } from "@/components/ui";
 import { formatearPesos, repartir, saldos, transferenciasParaSaldar } from "@/lib/reparto";
 import { SiHayCuentaIrAInicio } from "./si-hay-cuenta";
@@ -13,7 +14,9 @@ const [transferencia] = transferenciasParaSaldar(saldos(["vos", "juli"], gastos)
 export default function Bienvenida() {
   return (
     <Pantalla centrada>
-      <SiHayCuentaIrAInicio />
+      <Suspense fallback={null}>
+        <SiHayCuentaIrAInicio />
+      </Suspense>
       <header className="flex flex-col gap-3">
         <p className="font-semibold text-frambuesa">Convive</p>
         <h1 className="font-titulo text-4xl leading-tight font-semibold">

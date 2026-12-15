@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useState, useTransition, type FormEvent } from "react";
 import { useSesion } from "@/components/useSesion";
 import {
   Boton,
@@ -12,10 +12,9 @@ import {
   MensajeError,
   Opciones,
   Pantalla,
-  textoDeError,
 } from "@/components/ui";
-import { aplicar } from "@/lib/datos/almacen";
-import { crearGrupo, puedeCrearGrupo, type Grupo } from "@/lib/datos/modelo";
+import { crearGrupo } from "@/lib/datos/acciones";
+import { puedeCrearGrupo } from "@/lib/datos/modelo";
 import type { TipoEspacio } from "@/lib/reparto";
 
 export default function NuevoGrupo() {
@@ -25,6 +24,7 @@ export default function NuevoGrupo() {
   const [tipo, setTipo] = useState<TipoEspacio>("pareja");
   const [error, setError] = useState("");
   const [creado, setCreado] = useState(false);
+  const [creando, empezar] = useTransition();
 
   // Mientras navegamos al grupo recién creado, no mostramos «Ya tenés tu grupo».
   if (!sesion || creado) return <Cargando />;
@@ -49,20 +49,15 @@ export default function NuevoGrupo() {
 
   function crear(e: FormEvent) {
     e.preventDefault();
-    try {
-      let nuevo: Grupo | undefined = undefined as Grupo | undefined;
-      aplicar((s, ent) => {
-        const r = crearGrupo(s, { nombre, tipo }, ent);
-        nuevo = r.grupo;
-        return r.estado;
-      });
-      if (nuevo) {
-        setCreado(true);
-        router.replace(`/grupos/${nuevo.id}`);
-      }
-    } catch (err) {
-      setError(textoDeError(err));
-    }
+    if (!nombre.trim()) return setError("Ponele un nombre al grupo.");
+    setError("");
+    empezar(async () => {
+      // La base lo crea y vuelve a revisar el límite del plan: la pantalla solo lo anticipa.
+      const r = await crearGrupo({ nombre, tipo });
+      if (!r.ok) return setError(r.error);
+      setCreado(true);
+      router.replace(`/grupos/${r.grupoId}`);
+    });
   }
 
   return (
@@ -91,7 +86,9 @@ export default function NuevoGrupo() {
           maxLength={40}
         />
         <MensajeError>{error}</MensajeError>
-        <Boton type="submit">Crear grupo</Boton>
+        <Boton type="submit" disabled={creando}>
+          {creando ? "Creando…" : "Crear grupo"}
+        </Boton>
       </form>
     </Pantalla>
   );

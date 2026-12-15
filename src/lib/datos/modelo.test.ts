@@ -1,246 +1,257 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  ESTADO_INICIAL,
-  actualizarPerfil,
-  agregarIntegrante,
-  borrarGasto,
-  cargarGasto,
-  crearCuenta,
-  crearGrupo,
-  faltaParaProporcional,
-  gastosDe,
-  integrantesDe,
-  miIdEn,
-  puedeCrearGrupo,
-  repartoSugerido,
-  avisarPago,
-  avisosSinLeer,
-  confirmarPago,
+  esCodigoValido,
+  esRutaDeInvitacion,
   estadoDeParte,
+  faltaParaProporcional,
   gastoSaldado,
-  cerrarSesion,
-  comprarPremium,
-  marcarTutorialVisto,
-  haySesion,
-  iniciarSesion,
-  puedeVerHistorialCompleto,
+  gastosDe,
+  limpiarCodigo,
   listaDeGastos,
-  marcarAvisosLeidos,
-  misAvisos,
-  normalizar,
+  miIdEn,
+  nombreEn,
   pagosConfirmados,
-  rechazarPago,
-  type Entorno,
+  pagosPorConfirmar,
+  pasosDeLaGuia,
+  puedeCrearGrupo,
+  puedeSalir,
+  puedeVerHistorialCompleto,
+  puedoBorrarGasto,
+  recortarHistorial,
+  repartoSugerido,
+  situacionPara,
+  soyAnfitrion,
+  validarGasto,
+  validarGrupo,
+  validarPerfil,
+  type DatosGasto,
   type Estado,
+  type GastoGuardado,
+  type Grupo,
+  type PagoDeParte,
+  type Usuario,
 } from "./modelo.ts";
-import { cuentasConCadaUno } from "../reparto.ts";
+import { cuentasConCadaUno, type TipoEspacio } from "../reparto.ts";
 
-const CON_GOOGLE = { ingresoCon: "google" as const, email: null };
+const YO = "yo";
 
-function entornoDePrueba(): Entorno {
-  let n = 0;
-  let t = 0;
+function conCuenta(ingreso: number | null = 900_000_00): Estado {
   return {
-    nuevoId: () => `id${++n}`,
-    ahora: () => new Date(Date.UTC(2026, 11, 10, 12, 0, t++)).toISOString(),
-    nuevoCodigo: () => "ABC123",
+    grupos: [],
+    gastos: [],
+    pagos: [],
+    usuario: {
+      id: YO,
+      nombre: "Agus",
+      ingresoCentavos: ingreso,
+      alias: "agus.mp",
+      plan: "gratis",
+      email: null,
+      tutorialVisto: false,
+      creadoEn: "2026-12-10T12:00:00.000Z",
+    },
   };
 }
 
-function conCuenta(entorno: Entorno, ingreso: number | null = 900_000_00): Estado {
-  return crearCuenta(ESTADO_INICIAL, { ...CON_GOOGLE, nombre: "  Agus ", ingresoCentavos: ingreso, alias: "agus.mp" }, entorno);
+/** Como si la base devolviera el perfil con esos cambios. */
+function conPerfil(estado: Estado, cambios: Partial<Usuario>): Estado {
+  return { ...estado, usuario: { ...estado.usuario!, ...cambios } };
 }
 
-test("crear cuenta: plan gratis y tutorial sin ver", () => {
-  const e = conCuenta(entornoDePrueba());
-  assert.equal(e.usuario?.nombre, "Agus");
-  assert.equal(e.usuario?.plan, "gratis");
-  assert.equal(e.usuario?.tutorialVisto, false);
-  assert.throws(
-    () => crearCuenta(e, { ...CON_GOOGLE, nombre: "Otro", ingresoCentavos: null, alias: "" }, entornoDePrueba()),
-    /Ya hay una cuenta/,
-  );
+/**
+ * Suma un grupo como lo devolvería la base: yo primero, después los demás (id = nombre en
+ * minúscula) y el porcentaje calculado igual que integrantes_de_mis_grupos().
+ */
+function conGrupo(
+  estado: Estado,
+  tipo: TipoEspacio,
+  otros: [nombre: string, ingreso: number | null][],
+  anfitrion: string | null = YO,
+): { estado: Estado; grupo: Grupo } {
+  const u = estado.usuario!;
+  const personas = [[YO, u.nombre, u.ingresoCentavos] as const, ...otros.map(([n, i]) => [n.toLowerCase(), n, i] as const)];
+  const todos = personas.every(([, , i]) => i !== null);
+  const total = personas.reduce((s, [, , i]) => s + (i ?? 0), 0);
+  const grupo: Grupo = {
+    id: `g${estado.grupos.length + 1}`,
+    nombre: tipo === "pareja" ? "Casa" : "Amigos",
+    tipo,
+    codigo: "ABCD2345",
+    anfitrion,
+    seFueron: [],
+    saldadosOcultos: 0,
+    creadoEn: "2026-12-10T12:00:00.000Z",
+    integrantes: personas.map(([id, nombre, ingreso]) => ({
+      id,
+      nombre,
+      alias: "",
+      tieneIngreso: ingreso !== null,
+      porcentaje: todos ? ((ingreso ?? 0) * 100) / total : null,
+    })),
+  };
+  return { estado: { ...estado, grupos: [...estado.grupos, grupo] }, grupo };
+}
+
+test("perfil: limpia espacios y valida nombre, ingreso y alias", () => {
+  assert.deepEqual(validarPerfil({ nombre: "  Agus  C ", ingresoCentavos: null, alias: " agus.mp " }), {
+    nombre: "Agus C",
+    ingresoCentavos: null,
+    alias: "agus.mp",
+  });
+  const bien = { nombre: "Agus", ingresoCentavos: 900_000_00, alias: "" };
+  assert.throws(() => validarPerfil({ ...bien, nombre: "  " }), /llamás/);
+  assert.throws(() => validarPerfil({ ...bien, nombre: "a".repeat(41) }), /muy largo/);
+  assert.throws(() => validarPerfil({ ...bien, ingresoCentavos: 0 }), /ingreso/);
+  assert.throws(() => validarPerfil({ ...bien, ingresoCentavos: 1000.5 }), /ingreso/);
+  assert.throws(() => validarPerfil({ ...bien, alias: "a".repeat(61) }), /alias/);
 });
 
-test("ingreso simulado: con mail, cerrar sesión y volver a entrar", () => {
-  const ent = entornoDePrueba();
-  const datos = { nombre: "Juli", ingresoCentavos: null, alias: "" };
-  assert.throws(() => crearCuenta(ESTADO_INICIAL, { ...datos, ingresoCon: "mail", email: "juli" }, ent), /mail/);
-  let e = crearCuenta(ESTADO_INICIAL, { ...datos, ingresoCon: "mail", email: " Juli@Mail.com " }, ent);
-  assert.equal(e.usuario?.email, "juli@mail.com");
-  assert.equal(haySesion(e), true);
-
-  e = cerrarSesion(e);
-  assert.equal(haySesion(e), false);
-  assert.equal(e.usuario?.nombre, "Juli"); // los datos quedan
-  assert.throws(() => iniciarSesion(e, { ingresoCon: "mail", email: "otra@mail.com" }), /No hay una cuenta con ese mail/);
-  assert.throws(() => iniciarSesion(e, CON_GOOGLE), /se creó con mail/);
-  e = iniciarSesion(e, { ingresoCon: "mail", email: "JULI@mail.com" });
-  assert.equal(haySesion(e), true);
-
-  assert.throws(() => iniciarSesion(ESTADO_INICIAL, CON_GOOGLE), /No hay ninguna cuenta/);
+test("grupo: limpia el nombre y valida el tipo", () => {
+  assert.deepEqual(validarGrupo({ nombre: "  Nuestra   casa ", tipo: "pareja" }), { nombre: "Nuestra casa", tipo: "pareja" });
+  assert.throws(() => validarGrupo({ nombre: " ", tipo: "grupo" }), /nombre/);
+  assert.throws(() => validarGrupo({ nombre: "a".repeat(41), tipo: "grupo" }), /largo/);
+  assert.throws(() => validarGrupo({ nombre: "Casa", tipo: "otro" as TipoEspacio }), /pareja/);
 });
 
-test("una cuenta guardada antes de la sesión queda con la sesión abierta", () => {
-  const viejo = { version: 1 as const, usuario: { id: "u", nombre: "A", ingresoCentavos: null, alias: "", plan: "gratis" as const, tutorialVisto: false, creadoEn: "" } };
-  const e = normalizar(viejo as never);
-  assert.equal(haySesion(e), true);
-  assert.equal(e.usuario?.ingresoCon, "google");
-});
-
-test("Premium: compra única que habilita más grupos e historial completo", () => {
-  const ent = entornoDePrueba();
-  let e = crearGrupo(conCuenta(ent), { nombre: "Casa", tipo: "pareja" }, ent).estado;
-  assert.equal(puedeCrearGrupo(e), false);
-  assert.equal(puedeVerHistorialCompleto(e), false);
-  e = comprarPremium(e);
-  assert.equal(e.usuario?.plan, "premium");
-  assert.equal(puedeCrearGrupo(e), true);
-  assert.equal(puedeVerHistorialCompleto(e), true);
-  assert.throws(() => comprarPremium(e), /Ya tenés Premium/);
-});
-
-test("tutorial: arranca sin ver y queda marcado al terminarlo", () => {
-  const e = conCuenta(entornoDePrueba());
-  assert.equal(e.usuario?.tutorialVisto, false);
-  assert.equal(marcarTutorialVisto(e).usuario?.tutorialVisto, true);
-  assert.throws(() => marcarTutorialVisto(ESTADO_INICIAL), /cuenta/);
-});
-
-test("crear cuenta: valida nombre e ingreso", () => {
-  const ent = entornoDePrueba();
-  assert.throws(() => crearCuenta(ESTADO_INICIAL, { ...CON_GOOGLE, nombre: "  ", ingresoCentavos: null, alias: "" }, ent), /llamás/);
-  assert.throws(() => crearCuenta(ESTADO_INICIAL, { ...CON_GOOGLE, nombre: "A", ingresoCentavos: 0, alias: "" }, ent), /ingreso/);
-});
-
-test("el grupo usa los datos del perfil y se actualizan si cambia el perfil", () => {
-  const ent = entornoDePrueba();
-  const { estado, grupo } = crearGrupo(conCuenta(ent), { nombre: "Casa", tipo: "pareja" }, ent);
-  assert.equal(integrantesDe(estado, grupo)[0].alias, "agus.mp");
-  const e2 = actualizarPerfil(estado, { nombre: "Agustín", ingresoCentavos: 1_000_000_00, alias: "nuevo.alias" });
-  const yo = integrantesDe(e2, e2.grupos[0])[0];
-  assert.equal(yo.nombre, "Agustín");
-  assert.equal(yo.alias, "nuevo.alias");
-  assert.equal(yo.ingresoCentavos, 1_000_000_00);
-});
-
-test("plan gratis: un solo grupo", () => {
-  const ent = entornoDePrueba();
-  const { estado } = crearGrupo(conCuenta(ent), { nombre: "Casa", tipo: "pareja" }, ent);
-  assert.equal(puedeCrearGrupo(estado), false);
-  assert.throws(() => crearGrupo(estado, { nombre: "Amigos", tipo: "grupo" }, ent), /Premium/);
-  const premium: Estado = { ...estado, usuario: { ...estado.usuario!, plan: "premium" } };
-  assert.equal(crearGrupo(premium, { nombre: "Amigos", tipo: "grupo" }, ent).estado.grupos.length, 2);
-});
-
-test("pareja y grupo admiten varios integrantes; sin nombres repetidos", () => {
-  const ent = entornoDePrueba();
-  let { estado, grupo } = crearGrupo(conCuenta(ent), { nombre: "Casa", tipo: "pareja" }, ent);
-  estado = agregarIntegrante(estado, grupo.id, { nombre: "Juli", ingresoCentavos: 600_000_00, alias: "" }, ent);
-  estado = agregarIntegrante(estado, grupo.id, { nombre: "Tomi", ingresoCentavos: null, alias: "" }, ent);
-  assert.equal(estado.grupos[0].integrantes.length, 3);
-
-  const ent2 = entornoDePrueba();
-  ({ estado, grupo } = crearGrupo(conCuenta(ent2), { nombre: "Amigos", tipo: "grupo" }, ent2));
-  for (const nombre of ["Ana", "Beto", "Caro"]) {
-    estado = agregarIntegrante(estado, grupo.id, { nombre, ingresoCentavos: null, alias: "" }, ent2);
+test("invitaciones: el código se escribe como venga y solo se vuelve a /unirse/CÓDIGO", () => {
+  assert.equal(limpiarCodigo(" abcd-2345 "), "ABCD2345");
+  assert.equal(esCodigoValido("ABCD2345"), true);
+  assert.equal(esCodigoValido("ABCD234"), false);
+  assert.equal(esCodigoValido("ABCDO123"), false); // O, 1: no se usan
+  assert.equal(esRutaDeInvitacion("/unirse/ABCD2345"), true);
+  for (const malo of ["//sitio-malo.com", "https://sitio-malo.com/unirse/ABCD2345", "/unirse/ABCD2345/../x", "/perfil", null]) {
+    assert.equal(esRutaDeInvitacion(malo), false, String(malo));
   }
-  assert.equal(estado.grupos[0].integrantes.length, 4);
-  assert.throws(
-    () => agregarIntegrante(estado, grupo.id, { nombre: "ana", ingresoCentavos: null, alias: "" }, ent2),
-    /Ya hay alguien/,
-  );
+});
+
+test("Premium habilita más grupos e historial completo", () => {
+  const { estado: gratis } = conGrupo(conCuenta(), "pareja", []);
+  assert.equal(puedeCrearGrupo(gratis), false);
+  assert.equal(puedeVerHistorialCompleto(gratis), false);
+  const premium = conPerfil(gratis, { plan: "premium" });
+  assert.equal(puedeCrearGrupo(premium), true);
+  assert.equal(puedeVerHistorialCompleto(premium), true);
+});
+
+test("plan gratis: cuentan los grupos que administrás, no a los que te uniste", () => {
+  assert.equal(puedeCrearGrupo(conCuenta()), true);
+  const { estado } = conGrupo(conCuenta(), "grupo", [["Ana", null]], "ana");
+  assert.equal(puedeCrearGrupo(estado), true);
+  assert.equal(puedeCrearGrupo(conGrupo(estado, "pareja", []).estado), false);
+});
+
+test("estoy en el grupo solo si figuro entre sus integrantes", () => {
+  const { estado, grupo } = conGrupo(conCuenta(), "pareja", [["Juli", null]]);
+  assert.equal(miIdEn(estado, grupo), YO);
+  const ajeno: Grupo = { ...grupo, integrantes: grupo.integrantes.filter((i) => i.id !== YO) };
+  assert.equal(miIdEn(estado, ajeno), null);
 });
 
 test("reparto sugerido: pareja con ingresos → proporcional; grupo → mitad y mitad", () => {
-  const ent = entornoDePrueba();
-  let { estado, grupo } = crearGrupo(conCuenta(ent), { nombre: "Casa", tipo: "pareja" }, ent);
-  assert.equal(repartoSugerido(estado, estado.grupos[0]), "igualitario"); // todavía sola
-  estado = agregarIntegrante(estado, grupo.id, { nombre: "Juli", ingresoCentavos: 600_000_00, alias: "" }, ent);
-  assert.equal(repartoSugerido(estado, estado.grupos[0]), "proporcional");
-
-  const ent2 = entornoDePrueba();
-  ({ estado, grupo } = crearGrupo(conCuenta(ent2), { nombre: "Amigos", tipo: "grupo" }, ent2));
-  estado = agregarIntegrante(estado, grupo.id, { nombre: "Ana", ingresoCentavos: 500_000_00, alias: "" }, ent2);
-  assert.equal(repartoSugerido(estado, estado.grupos[0]), "igualitario");
+  assert.equal(repartoSugerido(conGrupo(conCuenta(), "pareja", []).grupo), "igualitario"); // todavía sola
+  assert.equal(repartoSugerido(conGrupo(conCuenta(), "pareja", [["Juli", 600_000_00]]).grupo), "proporcional");
+  assert.equal(repartoSugerido(conGrupo(conCuenta(), "pareja", [["Juli", null]]).grupo), "igualitario");
+  assert.equal(repartoSugerido(conGrupo(conCuenta(), "grupo", [["Ana", 500_000_00]]).grupo), "igualitario");
 });
 
+// ---------------------------------------------------------------------------
+// Gastos: lo que el servidor valida y reparte antes de guardar
+// ---------------------------------------------------------------------------
+
+let reloj = 0;
+/** Una fecha que avanza un segundo cada vez, como si las cosas pasaran en orden. */
+const ahora = () => new Date(Date.UTC(2026, 11, 10, 12, 0, reloj++)).toISOString();
+
+/** Lo que haría la acción cargarGasto: validar y repartir; y la base: guardarlo. */
+function conGasto(estado: Estado, grupo: Grupo, datos: DatosGasto): { estado: Estado; gasto: GastoGuardado } {
+  const v = validarGasto(grupo, datos);
+  const gasto: GastoGuardado = {
+    id: `gasto${estado.gastos.length + 1}`,
+    grupoId: grupo.id,
+    descripcion: v.descripcion,
+    categoria: v.categoria,
+    montoCentavos: v.montoCentavos,
+    pagadoPor: v.pagadoPor,
+    partes: v.partes,
+    modo: v.modo,
+    fecha: ahora(),
+    cargadoPor: estado.usuario!.id,
+  };
+  return { estado: { ...estado, gastos: [...estado.gastos, gasto] }, gasto };
+}
+
+/** Como lo devuelve la base después de «Ya te pagué» o «Sí, me llegó». */
+function conPago(estado: Estado, gasto: GastoGuardado, de: string, como: PagoDeParte["estado"]): Estado {
+  const pago: PagoDeParte = {
+    grupoId: gasto.grupoId,
+    gastoId: gasto.id,
+    de,
+    para: gasto.pagadoPor,
+    montoCentavos: gasto.partes[de],
+    estado: como,
+    avisadoEn: ahora(),
+    confirmadoEn: como === "confirmado" ? ahora() : null,
+  };
+  return { ...estado, pagos: [...estado.pagos.filter((p) => !(p.gastoId === gasto.id && p.de === de)), pago] };
+}
+
+const gastoBase = { descripcion: "Súper", categoria: "Súper", montoCentavos: 1_000, pagadoPor: YO, modo: "igualitario" as const };
+
 test("gasto de 150.000 en grupo de 3, mitad y mitad: 50.000 cada uno", () => {
-  const ent = entornoDePrueba();
-  let { estado, grupo } = crearGrupo(conCuenta(ent), { nombre: "Amigos", tipo: "grupo" }, ent);
-  estado = agregarIntegrante(estado, grupo.id, { nombre: "Ana", ingresoCentavos: null, alias: "" }, ent);
-  estado = agregarIntegrante(estado, grupo.id, { nombre: "Beto", ingresoCentavos: null, alias: "" }, ent);
-  grupo = estado.grupos[0];
-  const yo = miIdEn(estado, grupo)!;
-  estado = cargarGasto(
-    estado,
-    grupo.id,
-    { descripcion: "Asado", categoria: "Salidas", montoCentavos: 150_000_00, pagadoPor: yo, modo: "igualitario" },
-    ent,
-  );
-  const [g] = gastosDe(estado, grupo.id);
-  assert.deepEqual(Object.values(g.partes), [50_000_00, 50_000_00, 50_000_00]);
-  const cuentas = cuentasConCadaUno(yo, gastosDe(estado, grupo.id));
-  assert.deepEqual(Object.values(cuentas), [50_000_00, 50_000_00]);
+  const { grupo } = conGrupo(conCuenta(), "grupo", [["Ana", null], ["Beto", null]]);
+  const v = validarGasto(grupo, { ...gastoBase, descripcion: "Asado", montoCentavos: 150_000_00 });
+  assert.deepEqual(v.partes, { [YO]: 50_000_00, ana: 50_000_00, beto: 50_000_00 });
+});
+
+test("según ingresos: reparte con el porcentaje de la base, al centavo", () => {
+  // 900.000 y 600.000: 60 % y 40 %. 1.000,01 no se divide exacto; el centavo va a quien tiene mayor resto.
+  const { grupo } = conGrupo(conCuenta(), "pareja", [["Juli", 600_000_00]]);
+  const v = validarGasto(grupo, { ...gastoBase, montoCentavos: 1_000_01, modo: "proporcional" });
+  assert.deepEqual(v.partes, { [YO]: 600_01, juli: 400_00 });
 });
 
 test("proporcional exige el ingreso de todos", () => {
-  const ent = entornoDePrueba();
-  let { estado, grupo } = crearGrupo(conCuenta(ent), { nombre: "Casa", tipo: "pareja" }, ent);
-  estado = agregarIntegrante(estado, grupo.id, { nombre: "Juli", ingresoCentavos: null, alias: "" }, ent);
-  grupo = estado.grupos[0];
-  assert.match(faltaParaProporcional(estado, grupo)!, /Juli/);
-  assert.throws(() =>
-    cargarGasto(
-      estado,
-      grupo.id,
-      { descripcion: "Luz", categoria: "Servicios", montoCentavos: 10_000, pagadoPor: miIdEn(estado, grupo)!, modo: "proporcional" },
-      ent,
-    ),
-  );
+  const { grupo } = conGrupo(conCuenta(), "pareja", [["Juli", null]]);
+  assert.match(faltaParaProporcional(grupo)!, /Juli/);
+  assert.throws(() => validarGasto(grupo, { ...gastoBase, modo: "proporcional" }), /Juli/);
 });
 
-test("reparto a mano: los porcentajes tienen que sumar 100", () => {
-  const ent = entornoDePrueba();
-  let { estado, grupo } = crearGrupo(conCuenta(ent), { nombre: "Casa", tipo: "pareja" }, ent);
-  estado = agregarIntegrante(estado, grupo.id, { nombre: "Juli", ingresoCentavos: null, alias: "" }, ent);
-  grupo = estado.grupos[0];
-  const [yo, juli] = grupo.integrantes.map((i) => i.id);
-  const base = { descripcion: "Tele", categoria: "Casa", montoCentavos: 100_000_00, pagadoPor: yo, modo: "manual" as const };
-  assert.throws(() => cargarGasto(estado, grupo.id, { ...base, porcentajes: { [yo]: 70, [juli]: 20 } }, ent), /100/);
-  const e2 = cargarGasto(estado, grupo.id, { ...base, porcentajes: { [yo]: 70, [juli]: 30 } }, ent);
-  assert.deepEqual(e2.gastos[0].partes, { [yo]: 70_000_00, [juli]: 30_000_00 });
+test("reparto a mano: porcentajes que sumen 100 y no negativos", () => {
+  const { grupo } = conGrupo(conCuenta(), "pareja", [["Juli", null]]);
+  const base = { ...gastoBase, montoCentavos: 100_000_00, modo: "manual" as const };
+  assert.throws(() => validarGasto(grupo, { ...base, porcentajes: { [YO]: 70, juli: 20 } }), /100/);
+  assert.throws(() => validarGasto(grupo, { ...base, porcentajes: { [YO]: 120, juli: -20 } }), /negativos/);
+  const v = validarGasto(grupo, { ...base, porcentajes: { [YO]: 70, juli: 30 } });
+  assert.deepEqual(v.partes, { [YO]: 70_000_00, juli: 30_000_00 });
+});
+
+test("validar gasto: limpia, revisa y nunca acepta centavos partidos", () => {
+  const { grupo } = conGrupo(conCuenta(), "grupo", [["Ana", null]]);
+  const v = validarGasto(grupo, { ...gastoBase, descripcion: "  Súper   del sábado ", categoria: "Inventada" });
+  assert.equal(v.descripcion, "Súper del sábado");
+  assert.equal(v.categoria, "Otros");
+  assert.throws(() => validarGasto(grupo, { ...gastoBase, descripcion: " " }), /en qué/);
+  assert.throws(() => validarGasto(grupo, { ...gastoBase, descripcion: "a".repeat(61) }), /larga/);
+  assert.throws(() => validarGasto(grupo, { ...gastoBase, montoCentavos: 0 }), /mayor a cero/);
+  assert.throws(() => validarGasto(grupo, { ...gastoBase, montoCentavos: 10.5 }), /mayor a cero/);
+  assert.throws(() => validarGasto(grupo, { ...gastoBase, montoCentavos: 10 ** 15 }), /mayor a cero/);
+  assert.throws(() => validarGasto(grupo, { ...gastoBase, pagadoPor: "x" }), /del grupo/);
+  assert.throws(() => validarGasto(grupo, { ...gastoBase, modo: "otro" as "manual" }), /reparten/);
+  // Las partes siempre suman el total, en centavos enteros: es lo que la base vuelve a exigir.
+  const impar = validarGasto(grupo, { ...gastoBase, montoCentavos: 1_001 });
+  assert.equal(Object.values(impar.partes).reduce((s, v) => s + v, 0), 1_001);
+  assert.ok(Object.values(impar.partes).every(Number.isInteger));
 });
 
 test("si cambia el ingreso, los gastos viejos no se recalculan", () => {
-  const ent = entornoDePrueba();
-  let { estado, grupo } = crearGrupo(conCuenta(ent), { nombre: "Casa", tipo: "pareja" }, ent);
-  estado = agregarIntegrante(estado, grupo.id, { nombre: "Juli", ingresoCentavos: 600_000_00, alias: "" }, ent);
-  grupo = estado.grupos[0];
-  const yo = miIdEn(estado, grupo)!;
-  estado = cargarGasto(
-    estado,
-    grupo.id,
-    { descripcion: "Alquiler", categoria: "Alquiler", montoCentavos: 100_000_00, pagadoPor: yo, modo: "proporcional" },
-    ent,
-  );
-  const antes = estado.gastos[0].partes;
-  estado = actualizarPerfil(estado, { nombre: "Agus", ingresoCentavos: 600_000_00, alias: "" });
-  assert.deepEqual(estado.gastos[0].partes, antes);
-  assert.equal(antes[yo], 60_000_00);
-});
-
-test("validaciones de gasto y borrado", () => {
-  const ent = entornoDePrueba();
-  const { estado, grupo } = crearGrupo(conCuenta(ent), { nombre: "Casa", tipo: "grupo" }, ent);
-  const yo = miIdEn(estado, grupo)!;
-  const base = { descripcion: "Súper", categoria: "Súper", montoCentavos: 1_000, pagadoPor: yo, modo: "igualitario" as const };
-  assert.throws(() => cargarGasto(estado, grupo.id, { ...base, descripcion: " " }, ent), /en qué/);
-  assert.throws(() => cargarGasto(estado, grupo.id, { ...base, montoCentavos: 0 }, ent), /mayor a cero/);
-  assert.throws(() => cargarGasto(estado, grupo.id, { ...base, pagadoPor: "x" }, ent), /del grupo/);
-  const e2 = cargarGasto(estado, grupo.id, base, ent);
-  assert.equal(borrarGasto(e2, e2.gastos[0].id).gastos.length, 0);
+  let { estado, grupo } = conGrupo(conCuenta(), "pareja", [["Juli", 600_000_00]]);
+  const cargado = conGasto(estado, grupo, { ...gastoBase, montoCentavos: 100_000_00, modo: "proporcional" });
+  estado = cargado.estado;
+  // La base devuelve el grupo con los porcentajes nuevos (50 % y 50 %); el gasto guardado queda igual.
+  ({ grupo } = conGrupo({ ...conPerfil(estado, { ingresoCentavos: 600_000_00 }), grupos: [] }, "pareja", [["Juli", 600_000_00]]));
+  assert.equal(grupo.integrantes[0].porcentaje, 50);
+  assert.equal(estado.gastos[0].partes[YO], 60_000_00);
 });
 
 // ---------------------------------------------------------------------------
@@ -249,65 +260,69 @@ test("validaciones de gasto y borrado", () => {
 
 /** Grupo de 3 (yo, Ana, Beto) con un asado de 150.000 que pagué yo. */
 function asado() {
-  const ent = entornoDePrueba();
-  let { estado, grupo } = crearGrupo(conCuenta(ent), { nombre: "Amigos", tipo: "grupo" }, ent);
-  estado = agregarIntegrante(estado, grupo.id, { nombre: "Ana", ingresoCentavos: null, alias: "ana.mp" }, ent);
-  estado = agregarIntegrante(estado, grupo.id, { nombre: "Beto", ingresoCentavos: null, alias: "" }, ent);
-  grupo = estado.grupos[0];
-  const [yo, ana, beto] = grupo.integrantes.map((i) => i.id);
-  estado = cargarGasto(
-    estado,
-    grupo.id,
-    { descripcion: "Asado", categoria: "Salidas", montoCentavos: 150_000_00, pagadoPor: yo, modo: "igualitario" },
-    ent,
-  );
-  return { ent, estado, grupo, yo, ana, beto, gastoId: estado.gastos[0].id };
+  const creado = conGrupo(conCuenta(), "grupo", [["Ana", null], ["Beto", null]]);
+  const { estado, gasto } = conGasto(creado.estado, creado.grupo, {
+    ...gastoBase,
+    descripcion: "Asado",
+    montoCentavos: 150_000_00,
+  });
+  return { estado, grupo: creado.grupo, gasto, yo: YO, ana: "ana", beto: "beto" };
 }
 
-test("saldar: Ana avisa, me llega el aviso, confirmo y baja el saldo", () => {
-  const { ent, estado: e0, grupo, yo, ana, beto, gastoId } = asado();
-  assert.equal(avisosSinLeer(e0), 0);
+test("saldar: Ana avisa, confirmo y baja el saldo; Beto en efectivo y queda saldado", () => {
+  const { estado: e0, grupo, gasto, yo, ana, beto } = asado();
+  const saldo = (e: Estado) => cuentasConCadaUno(yo, gastosDe(e, grupo.id), pagosConfirmados(e, grupo.id));
+  assert.deepEqual(situacionPara(e0, gasto, yo), { tipo: "me_tienen_que_pasar", montoCentavos: 100_000_00, avisados: 0 });
 
-  let e = avisarPago(e0, gastoId, ana, ent);
-  assert.equal(estadoDeParte(e, gastoId, ana), "avisado");
-  assert.equal(avisosSinLeer(e), 1);
-  assert.equal(misAvisos(e)[0].tipo, "pago_avisado");
+  let e = conPago(e0, gasto, ana, "avisado");
+  assert.equal(estadoDeParte(e, gasto.id, ana), "avisado");
+  assert.deepEqual(pagosPorConfirmar(e).map((p) => p.de), [ana]);
+  assert.deepEqual(situacionPara(e, gasto, yo), { tipo: "me_tienen_que_pasar", montoCentavos: 100_000_00, avisados: 1 });
   // Avisado todavía no descuenta: falta que confirme.
-  assert.deepEqual(cuentasConCadaUno(yo, gastosDe(e, grupo.id), pagosConfirmados(e, grupo.id)), {
-    [ana]: 50_000_00,
-    [beto]: 50_000_00,
-  });
+  assert.deepEqual(saldo(e), { [ana]: 50_000_00, [beto]: 50_000_00 });
 
-  e = confirmarPago(e, gastoId, ana, yo, ent);
-  assert.equal(estadoDeParte(e, gastoId, ana), "confirmado");
-  assert.equal(avisosSinLeer(e), 0); // el aviso de Ana se cierra al confirmar
-  assert.deepEqual(cuentasConCadaUno(yo, gastosDe(e, grupo.id), pagosConfirmados(e, grupo.id)), {
-    [beto]: 50_000_00,
-  });
-  assert.equal(gastoSaldado(e, e.gastos[0]), false);
+  e = conPago(e, gasto, ana, "confirmado");
+  assert.deepEqual(pagosPorConfirmar(e), []);
+  assert.deepEqual(saldo(e), { [beto]: 50_000_00 });
+  assert.equal(gastoSaldado(e, gasto), false);
 
-  // Beto me pagó en efectivo: confirmo sin aviso previo.
-  e = confirmarPago(e, gastoId, beto, yo, ent);
-  assert.equal(gastoSaldado(e, e.gastos[0]), true);
-  assert.deepEqual(cuentasConCadaUno(yo, gastosDe(e, grupo.id), pagosConfirmados(e, grupo.id)), {});
+  e = conPago(e, gasto, beto, "confirmado");
+  assert.equal(gastoSaldado(e, gasto), true);
+  assert.deepEqual(saldo(e), {});
+  assert.deepEqual(situacionPara(e, gasto, yo), { tipo: "saldado" });
+});
+
+test("cómo ve un gasto quien tiene que pasar, y quien está afuera", () => {
+  const { estado: e0, grupo, gasto, ana } = asado();
+  const comoAna: Estado = conPerfil(e0, { id: ana });
+  assert.deepEqual(situacionPara(comoAna, gasto, ana), { tipo: "tengo_que_pasar", montoCentavos: 50_000_00, avisado: false });
+  assert.deepEqual(situacionPara(conPago(comoAna, gasto, ana, "avisado"), gasto, ana), {
+    tipo: "tengo_que_pasar",
+    montoCentavos: 50_000_00,
+    avisado: true,
+  });
+  // Alguien que se sumó después no tiene parte en este gasto.
+  assert.deepEqual(situacionPara(e0, gasto, "nueva"), { tipo: "entre_otros" });
+  assert.equal(nombreEn(grupo, ana), "Ana");
+});
+
+test("borrar un gasto: solo quien lo cargó y mientras no haya pagos", () => {
+  const { estado: e0, gasto, ana } = asado();
+  assert.equal(puedoBorrarGasto(e0, gasto), true);
+  assert.equal(puedoBorrarGasto(conPerfil(e0, { id: ana }), gasto), false);
+  assert.equal(puedoBorrarGasto(conPago(e0, gasto, ana, "avisado"), gasto), false);
 });
 
 test("lista: pendientes arriba y solo los últimos 10 saldados, por fecha en que se saldaron", () => {
-  const { ent, estado: e0, grupo, yo, ana, beto } = asado();
+  const { estado: e0, grupo, ana, beto } = asado();
   let e = e0;
   for (let i = 1; i <= 12; i++) {
-    e = cargarGasto(
-      e,
-      grupo.id,
-      { descripcion: `Gasto ${i}`, categoria: "Otros", montoCentavos: 3_000_00, pagadoPor: yo, modo: "igualitario" },
-      ent,
-    );
+    e = conGasto(e, grupo, { ...gastoBase, descripcion: `Gasto ${i}`, montoCentavos: 3_000_00 }).estado;
   }
   // Se saldan en orden inverso al que se cargaron: el «Gasto 1» es el último en saldarse.
   for (let i = 12; i >= 1; i--) {
-    const id = e.gastos.find((g) => g.descripcion === `Gasto ${i}`)!.id;
-    e = confirmarPago(e, id, ana, yo, ent);
-    e = confirmarPago(e, id, beto, yo, ent);
+    const g = e.gastos.find((x) => x.descripcion === `Gasto ${i}`)!;
+    e = conPago(conPago(e, g, ana, "confirmado"), g, beto, "confirmado");
   }
   const lista = listaDeGastos(e, grupo.id);
   assert.deepEqual(lista.pendientes.map((g) => g.descripcion), ["Asado"]);
@@ -315,64 +330,45 @@ test("lista: pendientes arriba y solo los últimos 10 saldados, por fecha en que
   assert.equal(lista.saldadosSinMostrar, 2);
   assert.equal(lista.saldados[0].descripcion, "Gasto 1");
   assert.equal(lista.saldados[9].descripcion, "Gasto 10");
-  // Los que no se muestran siguen guardados.
-  assert.equal(gastosDe(e, grupo.id).length, 13);
+
+  // Gratis: el servidor no manda los 2 más viejos, y el saldo no cambia.
+  const recortado = recortarHistorial(e);
+  assert.equal(gastosDe(recortado, grupo.id).length, 11);
+  assert.equal(recortado.grupos[0].saldadosOcultos, 2);
+  assert.ok(recortado.pagos.every((p) => recortado.gastos.some((g) => g.id === p.gastoId)));
+  const saldo = (x: Estado) => cuentasConCadaUno(YO, gastosDe(x, grupo.id), pagosConfirmados(x, grupo.id));
+  assert.deepEqual(saldo(recortado), saldo(e));
+  // Premium: viaja todo.
+  assert.equal(recortarHistorial(conPerfil(e, { plan: "premium" })).gastos.length, 13);
 });
 
-test("saldar: «todavía no me llegó» vuelve a pendiente y le avisa a quien pagó", () => {
-  const { ent, estado: e0, yo, ana, gastoId } = asado();
-  let e = avisarPago(e0, gastoId, ana, ent);
-  e = rechazarPago(e, gastoId, ana, yo, ent);
-  assert.equal(estadoDeParte(e, gastoId, ana), "pendiente");
-  const paraAna = e.avisos.filter((a) => a.para === ana);
-  assert.equal(paraAna.at(-1)?.tipo, "pago_rechazado");
-  // Puede volver a avisar.
-  assert.equal(estadoDeParte(avisarPago(e, gastoId, ana, ent), gastoId, ana), "avisado");
+// ---------------------------------------------------------------------------
+// Salir de un grupo
+// ---------------------------------------------------------------------------
+
+test("salir: solo sin partes pendientes, ni para pasar ni para recibir", () => {
+  const { estado: e0, grupo, gasto, ana, beto } = asado();
+  assert.equal(soyAnfitrion(e0, grupo), true);
+  // Me tienen que pasar: no puedo salir. A Ana le falta pasar: ella tampoco.
+  assert.equal(puedeSalir(e0, grupo), false);
+  assert.equal(puedeSalir(conPerfil(e0, { id: ana }), grupo), false);
+  const saldado = conPago(conPago(e0, gasto, ana, "confirmado"), gasto, beto, "confirmado");
+  assert.equal(puedeSalir(saldado, grupo), true);
+  // Beto todavía no confirmó: con un gasto donde Ana no tiene nada que ver, Ana puede salir.
+  assert.equal(puedeSalir(conPerfil(conPago(e0, gasto, ana, "confirmado"), { id: ana }), grupo), true);
 });
 
-test("saldar: cuando yo debo, aviso y me llega la confirmación", () => {
-  const { ent, estado: e0, grupo, yo, ana } = asado();
-  const e1 = cargarGasto(
-    e0,
-    grupo.id,
-    { descripcion: "Bebida", categoria: "Salidas", montoCentavos: 30_000_00, pagadoPor: ana, modo: "igualitario" },
-    ent,
-  );
-  const bebida = e1.gastos.find((g) => g.descripcion === "Bebida")!.id;
-  let e = avisarPago(e1, bebida, yo, ent);
-  assert.equal(avisosSinLeer(e), 0); // el aviso es para Ana, no para mí
-  e = confirmarPago(e, bebida, yo, ana, ent);
-  assert.equal(misAvisos(e)[0].tipo, "pago_confirmado");
-  assert.equal(avisosSinLeer(e), 1);
-  assert.equal(avisosSinLeer(marcarAvisosLeidos(e)), 0);
-});
+// ---------------------------------------------------------------------------
+// Primeros pasos
+// ---------------------------------------------------------------------------
 
-test("saldar: reglas", () => {
-  const { ent, estado: e0, yo, ana, beto, gastoId } = asado();
-  assert.throws(() => avisarPago(e0, gastoId, yo, ent), /lo pagaste vos/);
-  assert.throws(() => confirmarPago(e0, gastoId, ana, beto, ent), /Solo quien pagó/);
-  assert.throws(() => rechazarPago(e0, gastoId, ana, yo, ent), /No hay un pago avisado/);
-  const e = avisarPago(e0, gastoId, ana, ent);
-  assert.throws(() => avisarPago(e, gastoId, ana, ent), /Ya avisaste/);
-  const e2 = confirmarPago(e, gastoId, ana, yo, ent);
-  assert.throws(() => confirmarPago(e2, gastoId, ana, yo, ent), /ya está saldada/);
-  assert.throws(() => avisarPago(e2, gastoId, ana, ent), /ya está saldada/);
-});
-
-test("un aviso que espera mi confirmación no se marca como leído solo", () => {
-  const { ent, estado: e0, ana, gastoId } = asado();
-  const e = marcarAvisosLeidos(avisarPago(e0, gastoId, ana, ent));
-  assert.equal(avisosSinLeer(e), 1);
-});
-
-test("no se puede borrar un gasto con pagos", () => {
-  const { ent, estado: e0, ana, gastoId } = asado();
-  assert.throws(() => borrarGasto(avisarPago(e0, gastoId, ana, ent), gastoId), /no se puede borrar/);
-});
-
-test("normalizar completa estados guardados antes de los pagos", () => {
-  const viejo = { version: 1 as const, usuario: null, grupos: [], gastos: [] };
-  const e = normalizar(viejo);
-  assert.deepEqual(e.pagos, []);
-  assert.deepEqual(e.avisos, []);
+test("guía: grupo, invitar y primer gasto", () => {
+  const sinNada = conCuenta();
+  assert.deepEqual(pasosDeLaGuia(sinNada), { grupo: false, invito: false, gasto: false });
+  const solo = conGrupo(sinNada, "pareja", []).estado;
+  assert.deepEqual(pasosDeLaGuia(solo), { grupo: true, invito: false, gasto: false });
+  assert.deepEqual(pasosDeLaGuia(solo, true), { grupo: true, invito: true, gasto: false });
+  const conJuli = conGrupo(sinNada, "pareja", [["Juli", null]]).estado;
+  assert.equal(pasosDeLaGuia(conJuli).invito, true);
+  assert.equal(pasosDeLaGuia(conPerfil(conJuli, { tutorialVisto: true })).gasto, true);
 });

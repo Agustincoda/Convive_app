@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useState, useTransition, type FormEvent } from "react";
 import { CampoMonto } from "@/components/campo-monto";
 import { useSesion } from "@/components/useSesion";
 import {
@@ -16,16 +16,13 @@ import {
   Tarjeta,
   textoDeError,
 } from "@/components/ui";
-import { aplicar } from "@/lib/datos/almacen";
+import { cargarGasto } from "@/lib/datos/acciones";
 import {
   CATEGORIAS,
   calcularPartes,
-  cargarGasto,
   faltaParaProporcional,
-  integrantesDe,
   miIdEn,
   repartoSugerido,
-  type Estado,
   type Grupo,
   type TipoReparto,
 } from "@/lib/datos/modelo";
@@ -47,20 +44,20 @@ export function FormularioGasto() {
     );
   }
   // Componente aparte para que sus estados arranquen con los datos del grupo ya cargados.
-  return <Formulario estado={sesion.estado} grupo={grupo} yo={yo} />;
+  return <Formulario grupo={grupo} yo={yo} />;
 }
 
-function Formulario({ estado, grupo, yo }: { estado: Estado; grupo: Grupo; yo: string }) {
+function Formulario({ grupo, yo }: { grupo: Grupo; yo: string }) {
   const router = useRouter();
-  const integrantes = integrantesDe(estado, grupo);
+  const integrantes = grupo.integrantes;
   const nombre = (id: string) => (id === yo ? "Vos" : (integrantes.find((i) => i.id === id)?.nombre ?? ""));
-  const falta = faltaParaProporcional(estado, grupo);
+  const falta = faltaParaProporcional(grupo);
 
   const [descripcion, setDescripcion] = useState("");
   const [monto, setMonto] = useState("");
   const [categoria, setCategoria] = useState<string>("Súper");
   const [pagadoPor, setPagadoPor] = useState(yo);
-  const [modo, setModo] = useState<TipoReparto>(() => repartoSugerido(estado, grupo));
+  const [modo, setModo] = useState<TipoReparto>(() => repartoSugerido(grupo));
   const [porcentajes, setPorcentajes] = useState<Record<string, string>>(() => {
     const parejo = Math.floor(100 / integrantes.length);
     return Object.fromEntries(
@@ -68,6 +65,7 @@ function Formulario({ estado, grupo, yo }: { estado: Estado; grupo: Grupo; yo: s
     );
   });
   const [error, setError] = useState("");
+  const [guardando, empezar] = useTransition();
 
   const montoCentavos = monto.trim() ? parsearMonto(monto) : null;
   const pctNumeros = Object.fromEntries(
@@ -80,7 +78,7 @@ function Formulario({ estado, grupo, yo }: { estado: Estado; grupo: Grupo; yo: s
   let motivoSinVista = "";
   if (montoCentavos && montoCentavos > 0) {
     try {
-      partes = calcularPartes(estado, grupo, montoCentavos, modo, pctNumeros);
+      partes = calcularPartes(grupo, montoCentavos, modo, pctNumeros);
     } catch (e) {
       motivoSinVista = textoDeError(e);
     }
@@ -91,19 +89,19 @@ function Formulario({ estado, grupo, yo }: { estado: Estado; grupo: Grupo; yo: s
     if (!monto.trim() || montoCentavos === null) {
       return setError("Escribí el monto, por ejemplo 150.000.");
     }
-    try {
-      aplicar((s, ent) =>
-        cargarGasto(
-          s,
-          grupo.id,
-          { descripcion, categoria, montoCentavos, pagadoPor, modo, porcentajes: pctNumeros },
-          ent,
-        ),
-      );
-      router.push(`/grupos/${grupo.id}`);
-    } catch (err) {
-      setError(textoDeError(err));
-    }
+    // Las partes las vuelve a calcular el servidor: acá solo se manda lo que se eligió.
+    empezar(async () => {
+      const r = await cargarGasto(grupo.id, {
+        descripcion,
+        categoria,
+        montoCentavos,
+        pagadoPor,
+        modo,
+        porcentajes: pctNumeros,
+      });
+      if (r.ok) router.push(`/grupos/${grupo.id}`);
+      else setError(r.error);
+    });
   }
 
   return (
@@ -196,7 +194,9 @@ function Formulario({ estado, grupo, yo }: { estado: Estado; grupo: Grupo; yo: s
         {!partes && motivoSinVista && modo !== "manual" && <MensajeError>{motivoSinVista}</MensajeError>}
 
         <MensajeError>{error}</MensajeError>
-        <Boton type="submit">Guardar gasto</Boton>
+        <Boton type="submit" disabled={guardando}>
+          {guardando ? "Guardando…" : "Guardar gasto"}
+        </Boton>
       </form>
     </Pantalla>
   );

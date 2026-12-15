@@ -1,27 +1,19 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useState, useTransition, type FormEvent } from "react";
 import { BarraSuperior } from "@/components/barra";
 import { CampoMonto } from "@/components/campo-monto";
 import { useSesion } from "@/components/useSesion";
-import { Boton, BotonLink, Campo, Cargando, Encabezado, MensajeError, Pantalla, Tarjeta, textoDeError } from "@/components/ui";
-import { aplicar } from "@/lib/datos/almacen";
-import {
-  LIMITE_GRUPOS,
-  SALDADOS_A_MOSTRAR,
-  actualizarPerfil,
-  cerrarSesion,
-  comprarPremium,
-  type Usuario,
-} from "@/lib/datos/modelo";
+import { Boton, Campo, Cargando, Encabezado, MensajeError, Pantalla, Tarjeta } from "@/components/ui";
+import { cerrarSesion, editarPerfil } from "@/lib/datos/acciones";
+import { LIMITE_GRUPOS, SALDADOS_A_MOSTRAR, type Usuario } from "@/lib/datos/modelo";
 import { formatearEntrada } from "@/lib/moneda";
 import { parsearMonto } from "@/lib/reparto";
 
 /** Perfil: datos que se usan en todos los grupos, plan (Gratis o Premium) y cerrar sesión. */
 export default function Perfil() {
   const sesion = useSesion();
-  const router = useRouter();
+  const [saliendo, empezar] = useTransition();
   if (!sesion) return <Cargando />;
   const { usuario } = sesion;
 
@@ -30,20 +22,15 @@ export default function Perfil() {
       <BarraSuperior volverA="/inicio" textoVolver="Mis grupos" />
       <Encabezado
         titulo="Tu perfil"
-        bajada={usuario.ingresoCon === "google" ? "Entrás con Google." : `Entrás con tu mail: ${usuario.email}`}
+        bajada={usuario.email ? `Entrás con Google: ${usuario.email}` : "Entrás con Google."}
       />
       <TusDatos usuario={usuario} />
       <TuPlan usuario={usuario} />
-      <BotonLink href="/tutorial?desde=perfil" variante="secundario">
-        Ver el tutorial de nuevo
-      </BotonLink>
       <Boton
         variante="suave"
         className="self-center text-tinta-suave"
-        onClick={() => {
-          aplicar(cerrarSesion);
-          router.replace("/");
-        }}
+        disabled={saliendo}
+        onClick={() => empezar(() => cerrarSesion())}
       >
         Cerrar sesión
       </Boton>
@@ -63,6 +50,7 @@ function TusDatos({ usuario }: { usuario: Usuario }) {
   const [alias, setAlias] = useState(usuario.alias);
   const [error, setError] = useState("");
   const [guardado, setGuardado] = useState(false);
+  const [guardando, empezar] = useTransition();
 
   function cambiar<T>(set: (v: T) => void) {
     return (v: T) => {
@@ -77,13 +65,12 @@ function TusDatos({ usuario }: { usuario: Usuario }) {
     if (ingreso.trim() && ingresoCentavos === null) {
       return setError("Escribí el ingreso como un monto, por ejemplo 900.000.");
     }
-    try {
-      aplicar((s) => actualizarPerfil(s, { nombre, ingresoCentavos, alias }));
-      setError("");
-      setGuardado(true);
-    } catch (err) {
-      setError(textoDeError(err));
-    }
+    setError("");
+    empezar(async () => {
+      const r = await editarPerfil({ nombre, ingresoCentavos, alias });
+      if (r.ok) setGuardado(true);
+      else setError(r.error);
+    });
   }
 
   return (
@@ -104,7 +91,7 @@ function TusDatos({ usuario }: { usuario: Usuario }) {
           placeholder="900.000"
           valor={ingreso}
           alCambiar={cambiar(setIngreso)}
-          ayuda="Se usa en los gastos nuevos que se repartan según ingresos. Los que ya están cargados no cambian."
+          ayuda="Se usa en los gastos nuevos que se repartan según ingresos. Los que ya están cargados no cambian. Los demás ven tu porcentaje, no el monto; quien conoce su propio ingreso podría calcularlo."
         />
         <Campo
           id="alias"
@@ -121,8 +108,8 @@ function TusDatos({ usuario }: { usuario: Usuario }) {
             ✓ Listo, se actualizó en todos tus grupos.
           </p>
         )}
-        <Boton type="submit" variante="secundario">
-          Guardar cambios
+        <Boton type="submit" variante="secundario" disabled={guardando}>
+          {guardando ? "Guardando…" : "Guardar cambios"}
         </Boton>
       </form>
     </Tarjeta>
@@ -135,9 +122,6 @@ const BENEFICIOS_PREMIUM = [
 ];
 
 function TuPlan({ usuario }: { usuario: Usuario }) {
-  const [confirmando, setConfirmando] = useState(false);
-  const [error, setError] = useState("");
-
   if (usuario.plan === "premium") {
     return (
       <section id="premium" className="rounded-3xl bg-vino p-6 text-sobre-vino" aria-label="Tu plan">
@@ -146,15 +130,6 @@ function TuPlan({ usuario }: { usuario: Usuario }) {
         <ListaBeneficios />
       </section>
     );
-  }
-
-  function comprar() {
-    try {
-      aplicar(comprarPremium);
-      setConfirmando(false);
-    } catch (err) {
-      setError(textoDeError(err));
-    }
   }
 
   return (
@@ -175,19 +150,7 @@ function TuPlan({ usuario }: { usuario: Usuario }) {
           <p className="mt-1 opacity-80">Es una compra única: la hacés una vez y te queda.</p>
         </div>
         <ListaBeneficios />
-        {confirmando ? (
-          <div className="flex flex-col gap-3 rounded-2xl bg-sobre-vino/10 p-4">
-            <p className="font-semibold">¿Confirmás la compra de Premium?</p>
-            <p className="text-sm opacity-80">Por ahora es de prueba: no se cobra nada.</p>
-            <MensajeError>{error}</MensajeError>
-            <Boton onClick={comprar}>Sí, comprar Premium</Boton>
-            <Boton variante="suave" className="text-sobre-vino" onClick={() => setConfirmando(false)}>
-              Ahora no
-            </Boton>
-          </div>
-        ) : (
-          <Boton onClick={() => setConfirmando(true)}>Comprar Premium</Boton>
-        )}
+        <p className="rounded-2xl bg-sobre-vino/10 p-4 font-semibold">Todavía no se puede comprar. Falta poco.</p>
       </section>
     </>
   );

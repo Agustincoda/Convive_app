@@ -1,39 +1,53 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Boton, Campo, Cargando, Encabezado, MensajeError, Pantalla, textoDeError } from "@/components/ui";
-import { aplicar, useEstado } from "@/lib/datos/almacen";
-import { crearCuenta, validarIngreso, type DatosIngreso } from "@/lib/datos/modelo";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState, useTransition, type FormEvent } from "react";
+import { BotonGoogle } from "@/components/boton-google";
 import { CampoMonto } from "@/components/campo-monto";
-import { ElegirIngreso } from "@/components/elegir-ingreso";
+import { useSesionDelServidor } from "@/components/proveedor-sesion";
+import { Boton, Campo, Cargando, Encabezado, MensajeError, Pantalla } from "@/components/ui";
+import { crearPerfil } from "@/lib/datos/acciones";
+import { esCodigoValido, rutaDeInvitacion } from "@/lib/datos/modelo";
 import { parsearMonto } from "@/lib/reparto";
 
 /**
- * Alta de cuenta (simulada hasta que haya back) y perfil, todo de una vez.
- * Paso 0: con qué entra (Google o mail). Paso 1: nombre. Paso 2: ingreso y alias,
- * que después se usan en todos los grupos.
+ * Alta de cuenta. Primero entra con Google; al volver, como todavía no tiene perfil, completa
+ * su nombre, su ingreso y su alias, que después se usan en todos los grupos.
+ * Si llegó por una invitación (?unirse=CÓDIGO), al terminar vuelve a ella.
  */
 export default function Empezar() {
-  const estado = useEstado();
+  const sesion = useSesionDelServidor();
   const router = useRouter();
-  const [paso, setPaso] = useState<0 | 1 | 2>(0);
-  const [ingresoCon, setIngresoCon] = useState<DatosIngreso | null>(null);
-  const [nombre, setNombre] = useState("");
+  const unirse = useSearchParams().get("unirse") ?? "";
+  const invitacion = esCodigoValido(unirse) ? rutaDeInvitacion(unirse) : undefined;
+
+  // Con el perfil listo no hay nada que hacer acá. /inicio muestra la guía de primeros pasos.
+  const listo = sesion.tipo === "lista";
+  useEffect(() => {
+    if (listo) router.replace(invitacion ?? "/inicio");
+  }, [listo, invitacion, router]);
+
+  if (sesion.tipo === "lista") return <Cargando />;
+  if (sesion.tipo === "sin_perfil") return <CompletarPerfil nombreSugerido={sesion.nombreSugerido} />;
+  return (
+    <Pantalla>
+      <Encabezado
+        volverA="/"
+        titulo="Creá tu cuenta"
+        bajada="Entrás con tu cuenta de Google, así no tenés que acordarte de otra contraseña."
+      />
+      <BotonGoogle despues={invitacion} />
+    </Pantalla>
+  );
+}
+
+function CompletarPerfil({ nombreSugerido }: { nombreSugerido: string }) {
+  const [paso, setPaso] = useState<1 | 2>(1);
+  const [nombre, setNombre] = useState(nombreSugerido);
   const [ingreso, setIngreso] = useState("");
   const [alias, setAlias] = useState("");
   const [error, setError] = useState("");
-  const creando = useRef(false);
-
-  // Si ya hay una cuenta en este dispositivo, no se crea otra: se entra a esa.
-  const yaTieneCuenta = Boolean(estado?.usuario);
-  const sesionAbierta = Boolean(estado?.sesionAbierta);
-  useEffect(() => {
-    // Recién creada, ya la mandamos al tutorial desde crear(): no pisar esa navegación.
-    if (yaTieneCuenta && !creando.current) router.replace(sesionAbierta ? "/inicio" : "/ingresar");
-  }, [yaTieneCuenta, sesionAbierta, router]);
-
-  if (!estado || yaTieneCuenta) return <Cargando />;
+  const [creando, empezar] = useTransition();
 
   const ingresoCentavos = ingreso.trim() ? parsearMonto(ingreso) : null;
 
@@ -49,34 +63,12 @@ export default function Empezar() {
     if (ingreso.trim() && ingresoCentavos === null) {
       return setError("Escribí el ingreso como un monto, por ejemplo 900.000.");
     }
-    if (!ingresoCon) return setPaso(0);
-    try {
-      creando.current = true;
-      aplicar((s, ent) => crearCuenta(s, { nombre, ingresoCentavos, alias, ...ingresoCon }, ent));
-      router.replace("/tutorial");
-    } catch (err) {
-      creando.current = false;
-      setError(textoDeError(err));
-    }
-  }
-
-  function elegir(datos: DatosIngreso) {
-    try {
-      setIngresoCon(validarIngreso(datos));
-      setError("");
-      setPaso(1);
-    } catch (err) {
-      setError(textoDeError(err));
-    }
-  }
-
-  if (paso === 0) {
-    return (
-      <Pantalla>
-        <Encabezado volverA="/" titulo="Creá tu cuenta" bajada="Elegí cómo vas a entrar a Convive." />
-        <ElegirIngreso alElegir={elegir} error={error} alCambiarForma={() => setError("")} />
-      </Pantalla>
-    );
+    setError("");
+    empezar(async () => {
+      // Si sale bien, la sesión pasa a «lista» y Empezar sigue solo a /inicio.
+      const r = await crearPerfil({ nombre, ingresoCentavos, alias });
+      if (!r.ok) setError(r.error);
+    });
   }
 
   if (paso === 1) {
@@ -95,12 +87,7 @@ export default function Empezar() {
             autoFocus
           />
           <MensajeError>{error}</MensajeError>
-          <div className="flex flex-col gap-2">
-            <Boton type="submit">Seguir</Boton>
-            <Boton variante="suave" onClick={() => setPaso(0)}>
-              ‹ Elegir otra forma de entrar
-            </Boton>
-          </div>
+          <Boton type="submit">Seguir</Boton>
         </form>
       </Pantalla>
     );
@@ -120,7 +107,7 @@ export default function Empezar() {
           valor={ingreso}
           alCambiar={setIngreso}
           autoFocus
-          ayuda="Sirve para repartir según lo que gana cada uno; los demás ven solo el porcentaje. Si preferís, dejalo para después."
+          ayuda="Sirve para repartir según lo que gana cada uno; los demás ven solo el porcentaje (quien conoce su propio ingreso podría calcular el tuyo). Si preferís, dejalo para después."
         />
         <Campo
           id="alias"
@@ -134,7 +121,9 @@ export default function Empezar() {
         />
         <MensajeError>{error}</MensajeError>
         <div className="flex flex-col gap-2">
-          <Boton type="submit">Crear mi cuenta</Boton>
+          <Boton type="submit" disabled={creando}>
+            {creando ? "Creando tu cuenta…" : "Crear mi cuenta"}
+          </Boton>
           <Boton variante="suave" onClick={() => setPaso(1)}>
             ‹ Cambiar mi nombre
           </Boton>

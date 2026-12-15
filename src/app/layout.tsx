@@ -1,5 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Nunito } from "next/font/google";
+import { Suspense } from "react";
+import { ProveedorSesion, BorrarDatosViejos } from "@/components/proveedor-sesion";
+import { Cargando } from "@/components/ui";
+import { leerSesion } from "@/lib/datos/sesion";
 import "./globals.css";
 
 const fraunces = Fraunces({
@@ -30,7 +34,15 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="es-AR" className={`${fraunces.variable} ${nunito.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {/* Sin await: la pantalla no espera a la base. Quien necesita la sesión muestra «Cargando». */}
+        <ProveedorSesion sesion={leerSesion()}>
+          <Suspense fallback={null}>
+            <BorrarDatosViejos />
+          </Suspense>
+          <Suspense fallback={<Cargando />}>{children}</Suspense>
+        </ProveedorSesion>
+      </body>
     </html>
   );
 }
