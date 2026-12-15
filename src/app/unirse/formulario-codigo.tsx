@@ -3,9 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Boton, Campo, MensajeError } from "@/components/ui";
-import { esCodigoValido, limpiarCodigo, rutaDeInvitacion } from "@/lib/datos/modelo";
+import { codigoDeTexto, esCodigoValido, rutaDeInvitacion } from "@/lib/datos/modelo";
 
-/** Para quien recibió el código escrito y no el link: lo lleva a la misma invitación. */
+/** Para quien tiene el código (o el link, o el mensaje entero) copiado: lo lleva a la misma invitación. */
 export function FormularioCodigo() {
   const router = useRouter();
   const [texto, setTexto] = useState("");
@@ -13,7 +13,7 @@ export function FormularioCodigo() {
 
   function buscar(e: FormEvent) {
     e.preventDefault();
-    const codigo = limpiarCodigo(texto);
+    const codigo = codigoDeTexto(texto);
     if (!esCodigoValido(codigo)) return setError("El código tiene 8 letras y números, por ejemplo K7MP3QXA.");
     setError("");
     router.push(rutaDeInvitacion(codigo));
@@ -23,13 +23,13 @@ export function FormularioCodigo() {
     <form onSubmit={buscar} className="flex flex-col gap-5">
       <Campo
         id="codigo"
-        etiqueta="Código del grupo"
+        etiqueta="Código o link del grupo"
         placeholder="K7MP3QXA"
         autoComplete="off"
         autoCapitalize="characters"
         value={texto}
         onChange={(e) => setTexto(e.target.value)}
-        maxLength={12}
+        maxLength={300}
         autoFocus
       />
       <MensajeError>{error}</MensajeError>

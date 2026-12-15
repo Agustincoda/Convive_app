@@ -181,6 +181,12 @@ export function limpiarCodigo(texto: string): string {
   return texto.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
 }
 
+/** Saca el código de lo que hayan pegado: el código solo, el link o el mensaje entero con el link. */
+export function codigoDeTexto(texto: string): string {
+  const enElLink = /\/unirse\/([^\s/?#]+)/i.exec(texto);
+  return limpiarCodigo(enElLink ? enElLink[1] : texto);
+}
+
 /** 8 caracteres, sin los que se confunden (0/O, 1/I). */
 export function esCodigoValido(codigo: string): boolean {
   return /^[A-HJ-NP-Z2-9]{8}$/.test(codigo);
@@ -232,12 +238,17 @@ export function puedeVerHistorialCompleto(estado: Estado): boolean {
 // Cargar un gasto
 // ---------------------------------------------------------------------------
 
-/** Por qué no se puede repartir según ingresos en este grupo (o null si se puede). */
-export function faltaParaProporcional(grupo: Grupo): string | null {
+/**
+ * Por qué no se puede repartir según ingresos en este grupo (o null si se puede).
+ * Con `yo`, a quien mira la pantalla le habla de «tu ingreso» y no por su nombre.
+ */
+export function faltaParaProporcional(grupo: Grupo, yo?: MiembroId): string | null {
   const sinIngreso = grupo.integrantes.filter((i) => !i.tieneIngreso);
   if (sinIngreso.length === 0) return null;
-  const nombres = sinIngreso.map((i) => i.nombre).join(", ");
-  return `Para repartir según ingresos falta el ingreso de ${nombres}.`;
+  const faltaElMio = sinIngreso.some((i) => i.id === yo);
+  const nombres = sinIngreso.filter((i) => i.id !== yo).map((i) => i.nombre).join(", ");
+  const partes = [faltaElMio && "tu ingreso", nombres && `el ${faltaElMio ? "" : "ingreso "}de ${nombres}`];
+  return `Para repartir según ingresos falta ${partes.filter(Boolean).join(" y ")}.`;
 }
 
 /** Forma de repartir que se propone al cargar un gasto en este grupo. */

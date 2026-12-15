@@ -3,7 +3,13 @@ import { SiHayCuentaIrAInicio } from "@/app/si-hay-cuenta";
 import { BotonGoogle } from "@/components/boton-google";
 import { Encabezado, Pantalla } from "@/components/ui";
 
-/** Volver a entrar. Si Google falló o la persona canceló, vuelve acá con ?error=google. */
+/** Por qué llegó hasta acá, según ?error=. Cualquier otro valor se ignora. */
+const MOTIVOS: Record<string, string> = {
+  google: "No pudimos entrar con Google. Probá de nuevo.", // falló o la persona canceló
+  sesion: "Se cerró tu sesión. Entrá de nuevo para seguir.", // se venció mientras usaba la app
+};
+
+/** Volver a entrar. */
 export default function Ingresar({ searchParams }: PageProps<"/ingresar">) {
   return (
     <Pantalla>
@@ -19,6 +25,6 @@ export default function Ingresar({ searchParams }: PageProps<"/ingresar">) {
 }
 
 async function Entrar({ searchParams }: Pick<PageProps<"/ingresar">, "searchParams">) {
-  const fallo = (await searchParams).error === "google";
-  return <BotonGoogle errorInicial={fallo ? "No pudimos entrar con Google. Probá de nuevo." : ""} />;
+  const { error } = await searchParams;
+  return <BotonGoogle errorInicial={typeof error === "string" ? (MOTIVOS[error] ?? "") : ""} />;
 }

@@ -250,12 +250,39 @@ function MiParte({
         </p>
       )}
       <p className="text-sm text-tinta-suave">
-        Transferile desde tu banco o billetera. Convive no mueve plata.
+        Copiá los datos y transferile desde tu banco o billetera. Convive no mueve plata.
       </p>
+      <AbrirMercadoPago />
       <Boton onClick={alAvisar} disabled={guardando}>
         {guardando ? "Avisando…" : "Ya te pagué"}
       </Boton>
     </Tarjeta>
+  );
+}
+
+/**
+ * Abre Mercado Pago para hacer la transferencia. No hay un link oficial que complete el alias y el
+ * monto: por eso se copian antes. En Android intenta abrir la app y, si no está, abre la web.
+ */
+function AbrirMercadoPago() {
+  const web = "https://www.mercadopago.com.ar/";
+  // «intent:» es la forma de Android de pedir una app por su nombre, con un link de respaldo.
+  const app = `intent://home#Intent;scheme=mercadopago;package=com.mercadopago.wallet;S.browser_fallback_url=${encodeURIComponent(web)};end`;
+
+  return (
+    <a
+      href={web}
+      target="_blank"
+      rel="noreferrer"
+      className="rounded-2xl border border-borde bg-superficie px-6 py-4 text-center font-semibold"
+      onClick={(e) => {
+        if (!/Android/i.test(navigator.userAgent)) return;
+        e.preventDefault();
+        window.location.href = app;
+      }}
+    >
+      Abrir Mercado Pago
+    </a>
   );
 }
 

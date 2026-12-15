@@ -31,6 +31,6 @@ export async function proxy(pedido: NextRequest) {
 }
 
 export const config = {
-  // Todo menos los archivos estáticos.
-  matcher: ["/((?!_next/static|_next/image|.*\\.(?:svg|png|jpg|jpeg|webp|ico)$).*)"],
+  // Todo menos los archivos estáticos (incluidos los que pide el celular para instalar la app).
+  matcher: ["/((?!_next/static|_next/image|\\.well-known|.*\\.(?:svg|png|jpg|jpeg|webp|ico|webmanifest)$).*)"],
 };

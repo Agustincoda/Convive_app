@@ -56,8 +56,8 @@ export function GuiaPrimerosPasos({ estado, grupo }: { estado: Estado; grupo?: G
   const lista = [
     {
       hecho: pasos.grupo,
-      titulo: "Creá tu grupo",
-      texto: "Ponele un nombre: «Casa», «Depto», «Viaje a Bariloche».",
+      titulo: "Creá o sumate a un grupo",
+      texto: "Ponele un nombre, como «Casa» o «Depto». Si te pasaron un código, usalo más abajo.",
       href: "/grupos/nuevo",
     },
     {

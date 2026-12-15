@@ -82,4 +82,28 @@ test("alguien avisa que pagó justo cuando borran el gasto: no se pierde el avis
     ]);
     assert.equal(Boolean(borrado.error) !== Boolean(aviso.error), true, `vuelta ${i + 1}`);
   }
+  assert.equal((await ana.base.rpc("borrar_grupo", { p_grupo: grupo.id })).error, null);
+});
+
+test("quien pagó confirma justo cuando borran el gasto: no dice que salió bien si ya no está", async () => {
+  const grupo = await grupoDeTres();
+  for (let i = 0; i < VECES; i++) {
+    // Lo carga Ana y lo pagó Caro: así lo borra una y lo confirma la otra.
+    const { data: gasto, error } = await ana.base.rpc("cargar_gasto", {
+      p_grupo: grupo.id,
+      p_descripcion: "Luz",
+      p_categoria: "Servicios",
+      p_monto: 300,
+      p_pagado_por: caro.id,
+      p_modo: "igualitario",
+      p_partes: { [ana.id]: 100, [beto.id]: 100, [caro.id]: 100 },
+    });
+    assert.equal(error, null);
+    const [borrado, confirmado] = await Promise.all([
+      ana.base.rpc("borrar_gasto", { p_gasto: gasto! }),
+      caro.base.rpc("confirmar_pago", { p_gasto: gasto!, p_de: beto.id }),
+    ]);
+    assert.equal(Boolean(borrado.error) !== Boolean(confirmado.error), true, `vuelta ${i + 1}`);
+  }
+  assert.equal((await ana.base.rpc("borrar_grupo", { p_grupo: grupo.id })).error, null);
 });

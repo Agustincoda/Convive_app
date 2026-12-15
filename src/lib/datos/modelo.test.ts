@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   cambioDesdeLaVista,
+  codigoDeTexto,
   esCodigoValido,
   esRutaDeInvitacion,
   estadoDeParte,
@@ -117,6 +118,13 @@ test("grupo: limpia el nombre y valida el tipo", () => {
 
 test("invitaciones: el código se escribe como venga y solo se vuelve a /unirse/CÓDIGO", () => {
   assert.equal(limpiarCodigo(" abcd-2345 "), "ABCD2345");
+  for (const pegado of [
+    "abcd 2345",
+    "https://convive.app/unirse/ABCD2345",
+    "Sumate a «Casa» en Convive. https://convive.app/unirse/abcd2345?x=1",
+  ]) {
+    assert.equal(codigoDeTexto(pegado), "ABCD2345", pegado);
+  }
   assert.equal(esCodigoValido("ABCD2345"), true);
   assert.equal(esCodigoValido("ABCD234"), false);
   assert.equal(esCodigoValido("ABCDO123"), false); // O, 1: no se usan
@@ -214,7 +222,11 @@ test("según ingresos: reparte con el porcentaje de la base, al centavo", () => 
 
 test("proporcional exige el ingreso de todos", () => {
   const { grupo } = conGrupo(conCuenta(), "pareja", [["Juli", null]]);
-  assert.match(faltaParaProporcional(grupo)!, /Juli/);
+  assert.match(faltaParaProporcional(grupo)!, /falta el ingreso de Juli\.$/);
+  // A quien le falta el suyo no se le habla por su nombre.
+  assert.match(faltaParaProporcional(grupo, "juli")!, /falta tu ingreso\.$/);
+  const ninguno = conGrupo(conCuenta(null), "pareja", [["Juli", null]]).grupo;
+  assert.match(faltaParaProporcional(ninguno, YO)!, /falta tu ingreso y el de Juli\.$/);
   assert.throws(() => validarGasto(grupo, { ...gastoBase, modo: "proporcional" }), /Juli/);
 });
 

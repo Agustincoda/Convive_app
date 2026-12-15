@@ -56,7 +56,7 @@ function Formulario({ grupo, yo, alGuardar }: { grupo: Grupo; yo: string; alGuar
   const router = useRouter();
   const integrantes = grupo.integrantes;
   const nombre = (id: string) => (id === yo ? "Vos" : (integrantes.find((i) => i.id === id)?.nombre ?? ""));
-  const falta = faltaParaProporcional(grupo);
+  const falta = faltaParaProporcional(grupo, yo);
 
   const [descripcion, setDescripcion] = useState("");
   const [monto, setMonto] = useState("");

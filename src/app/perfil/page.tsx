@@ -5,7 +5,7 @@ import { BarraSuperior } from "@/components/barra";
 import { CampoMonto } from "@/components/campo-monto";
 import { intentar } from "@/components/intentar";
 import { useReinicioAlSalir } from "@/components/useReinicioAlSalir";
-import { useSesion } from "@/components/useSesion";
+import { avisarQueSale, useSesion } from "@/components/useSesion";
 import { Boton, Campo, Cargando, Encabezado, MensajeError, Pantalla, Tarjeta } from "@/components/ui";
 import { cerrarSesion, editarPerfil } from "@/lib/datos/acciones";
 import { LIMITE_GRUPOS, SALDADOS_A_MOSTRAR, type Usuario } from "@/lib/datos/modelo";
@@ -33,7 +33,10 @@ export default function Perfil() {
         variante="suave"
         className="self-center text-tinta-suave"
         disabled={saliendo}
-        onClick={() => empezar(() => cerrarSesion())}
+        onClick={() => {
+          avisarQueSale();
+          empezar(() => cerrarSesion());
+        }}
       >
         Cerrar sesión
       </Boton>
