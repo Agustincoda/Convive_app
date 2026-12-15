@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
+import { intentar } from "@/components/intentar";
+import { useReinicioAlSalir } from "@/components/useReinicioAlSalir";
 import { useSesion } from "@/components/useSesion";
 import {
   Boton,
@@ -18,6 +20,11 @@ import { puedeCrearGrupo } from "@/lib/datos/modelo";
 import type { TipoEspacio } from "@/lib/reparto";
 
 export default function NuevoGrupo() {
+  const [vuelta, terminar] = useReinicioAlSalir();
+  return <ArmarGrupo key={vuelta} alCrear={terminar} />;
+}
+
+function ArmarGrupo({ alCrear }: { alCrear: () => void }) {
   const sesion = useSesion();
   const router = useRouter();
   const [nombre, setNombre] = useState("");
@@ -53,9 +60,10 @@ export default function NuevoGrupo() {
     setError("");
     empezar(async () => {
       // La base lo crea y vuelve a revisar el límite del plan: la pantalla solo lo anticipa.
-      const r = await crearGrupo({ nombre, tipo });
+      const r = await intentar(() => crearGrupo({ nombre, tipo }));
       if (!r.ok) return setError(r.error);
       setCreado(true);
+      alCrear();
       router.replace(`/grupos/${r.grupoId}`);
     });
   }

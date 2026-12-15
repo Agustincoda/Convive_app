@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState, useSyncExternalStore, useTransition } from "react";
+import { intentar } from "@/components/intentar";
 import { Boton } from "@/components/ui";
 import { marcarTutorialVisto } from "@/lib/datos/acciones";
 import { pasosDeLaGuia, type Estado, type Grupo } from "@/lib/datos/modelo";
@@ -76,7 +77,7 @@ export function GuiaPrimerosPasos({ estado, grupo }: { estado: Estado; grupo?: G
 
   function saltear() {
     empezar(async () => {
-      const r = await marcarTutorialVisto();
+      const r = await intentar(marcarTutorialVisto);
       setError(r.ok ? "" : r.error);
     });
   }

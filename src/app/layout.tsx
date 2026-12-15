@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Nunito } from "next/font/google";
 import { Suspense } from "react";
-import { ProveedorSesion, BorrarDatosViejos } from "@/components/proveedor-sesion";
+import { BorrarDatosViejos, MantenerAlDia, ProveedorSesion } from "@/components/proveedor-sesion";
 import { Cargando } from "@/components/ui";
 import { leerSesion } from "@/lib/datos/sesion";
 import "./globals.css";
@@ -39,6 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ProveedorSesion sesion={leerSesion()}>
           <Suspense fallback={null}>
             <BorrarDatosViejos />
+            <MantenerAlDia />
           </Suspense>
           <Suspense fallback={<Cargando />}>{children}</Suspense>
         </ProveedorSesion>

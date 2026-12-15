@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useTransition, type FormEvent } from "react";
 import { BotonGoogle } from "@/components/boton-google";
 import { CampoMonto } from "@/components/campo-monto";
+import { intentar } from "@/components/intentar";
 import { useSesionDelServidor } from "@/components/proveedor-sesion";
 import { Boton, Campo, Cargando, Encabezado, MensajeError, Pantalla } from "@/components/ui";
 import { crearPerfil } from "@/lib/datos/acciones";
@@ -66,7 +67,7 @@ function CompletarPerfil({ nombreSugerido }: { nombreSugerido: string }) {
     setError("");
     empezar(async () => {
       // Si sale bien, la sesión pasa a «lista» y Empezar sigue solo a /inicio.
-      const r = await crearPerfil({ nombre, ingresoCentavos, alias });
+      const r = await intentar(() => crearPerfil({ nombre, ingresoCentavos, alias }));
       if (!r.ok) setError(r.error);
     });
   }

@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { BarraSuperior } from "@/components/barra";
 import { GuiaPrimerosPasos, marcarQueCompartio } from "@/components/guia";
+import { intentar } from "@/components/intentar";
 import { useSesion } from "@/components/useSesion";
 import { Boton, BotonLink, Cargando, Encabezado, MensajeError, MontoGrande, Pantalla, Tarjeta } from "@/components/ui";
 import { borrarGrupo, salirDeGrupo, type Resultado } from "@/lib/datos/acciones";
@@ -376,7 +377,7 @@ function SalirOBorrar({ estado, grupo }: { estado: Estado; grupo: Grupo }) {
   function hacer(pregunta: string, accion: () => Promise<Resultado>) {
     if (!window.confirm(pregunta)) return;
     empezar(async () => {
-      const r = await accion();
+      const r = await intentar(accion);
       if (r.ok) router.replace("/inicio");
       else setError(r.error);
     });

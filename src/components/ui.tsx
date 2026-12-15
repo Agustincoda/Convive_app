@@ -170,6 +170,7 @@ export function textoDeError(e: unknown): string {
  * largo para que entre en un celular chico: «$ 150.000» va grande, «$ 12.500.000» más chico.
  */
 export function MontoGrande({ texto, className = "" }: { texto: string; className?: string }) {
-  const tamaño = texto.length <= 9 ? "text-5xl" : texto.length <= 11 ? "text-4xl" : "text-3xl";
+  const largo = texto.length;
+  const tamaño = largo <= 9 ? "text-5xl" : largo <= 11 ? "text-4xl" : largo <= 17 ? "text-3xl" : "text-2xl";
   return <p className={`font-titulo font-semibold whitespace-nowrap ${tamaño} ${className}`}>{texto}</p>;
 }

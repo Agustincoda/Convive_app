@@ -81,6 +81,27 @@ export function hacerPremium(p: Persona): void {
   );
 }
 
+/** Carga de una muchos gastos de $ 200 que pagó `pagador`, con $ 100 pendientes de `otro`. */
+export function cargarMuchosGastos(grupo: string, pagador: Persona, otro: Persona, cantidad: number): void {
+  for (const id of [grupo, pagador.id, otro.id]) if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("Id inválido.");
+  const sql = `
+    with nuevos as (
+      insert into public.gastos (grupo_id, descripcion, categoria, monto_centavos, modo, pagado_por, cargado_por)
+      select '${grupo}', 'Gasto ' || n, 'Otros', 20000, 'igualitario', '${pagador.id}', '${pagador.id}'
+      from generate_series(1, ${Math.trunc(cantidad)}) n
+      returning id
+    )
+    insert into public.partes (gasto_id, grupo_id, usuario_id, monto_centavos, estado, confirmada_en)
+    select id, '${grupo}'::uuid, '${pagador.id}'::uuid, 10000, 'confirmada'::public.estado_parte, now() from nuevos
+    union all
+    select id, '${grupo}'::uuid, '${otro.id}'::uuid, 10000, 'pendiente'::public.estado_parte, null from nuevos;`;
+  // La clave foránea de partes mira los gastos al final de la instrucción, cuando ya están.
+  execSync("docker exec -i supabase_db_convive psql -U postgres -v ON_ERROR_STOP=1", {
+    input: sql,
+    stdio: ["pipe", "ignore", "inherit"],
+  });
+}
+
 /** Borra la cuenta, como si la persona la diera de baja. */
 export async function borrarCuenta(p: Persona): Promise<void> {
   const { error } = await admin.auth.admin.deleteUser(p.id);

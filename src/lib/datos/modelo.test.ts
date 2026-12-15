@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  cambioDesdeLaVista,
   esCodigoValido,
   esRutaDeInvitacion,
   estadoDeParte,
@@ -224,6 +225,24 @@ test("reparto a mano: porcentajes que sumen 100 y no negativos", () => {
   assert.throws(() => validarGasto(grupo, { ...base, porcentajes: { [YO]: 120, juli: -20 } }), /negativos/);
   const v = validarGasto(grupo, { ...base, porcentajes: { [YO]: 70, juli: 30 } });
   assert.deepEqual(v.partes, { [YO]: 70_000_00, juli: 30_000_00 });
+});
+
+test("a mano con decimales: 33,3 + 33,3 + 33,4 suma 100, y el aviso se lee bien", () => {
+  const { grupo } = conGrupo(conCuenta(), "grupo", [["Ana", null], ["Beto", null]]);
+  const base = { ...gastoBase, montoCentavos: 1_000_00, modo: "manual" as const };
+  const v = validarGasto(grupo, { ...base, porcentajes: { [YO]: 33.3, ana: 33.3, beto: 33.4 } });
+  assert.deepEqual(v.partes, { [YO]: 333_00, ana: 333_00, beto: 334_00 });
+  // Sumados así nomás dan 99.89999999999999.
+  assert.throws(() => validarGasto(grupo, { ...base, porcentajes: { [YO]: 33.3, ana: 33.3, beto: 33.3 } }), /suman 99,9 %/);
+});
+
+test("si el grupo cambió mientras cargaba el gasto, se avisa en vez de guardar otro reparto", () => {
+  const solo = validarGasto(conGrupo(conCuenta(), "pareja", []).grupo, gastoBase).partes;
+  const conJuli = validarGasto(conGrupo(conCuenta(), "pareja", [["Juli", 600_000_00]]).grupo, gastoBase).partes;
+  assert.equal(cambioDesdeLaVista(conJuli, conJuli), null);
+  assert.match(cambioDesdeLaVista(solo, conJuli)!, /se sumó o se fue/); // Juli se unió
+  assert.match(cambioDesdeLaVista(conJuli, solo)!, /se sumó o se fue/); // Juli se fue
+  assert.match(cambioDesdeLaVista({ [YO]: 600, juli: 400 }, { [YO]: 500, juli: 500 })!, /porcentajes/); // cambió un ingreso
 });
 
 test("validar gasto: limpia, revisa y nunca acepta centavos partidos", () => {

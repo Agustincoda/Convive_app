@@ -3,6 +3,8 @@
 import { useParams, useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 import { CampoMonto } from "@/components/campo-monto";
+import { intentar } from "@/components/intentar";
+import { useReinicioAlSalir } from "@/components/useReinicioAlSalir";
 import { useSesion } from "@/components/useSesion";
 import {
   Boton,
@@ -21,8 +23,10 @@ import {
   CATEGORIAS,
   calcularPartes,
   faltaParaProporcional,
+  formatearPorcentaje,
   miIdEn,
   repartoSugerido,
+  sumaDePorcentajes,
   type Grupo,
   type TipoReparto,
 } from "@/lib/datos/modelo";
@@ -31,6 +35,7 @@ import { formatearPesos, parsearMonto } from "@/lib/reparto";
 export function FormularioGasto() {
   const { id } = useParams<{ id: string }>();
   const sesion = useSesion();
+  const [vuelta, terminar] = useReinicioAlSalir();
   if (!sesion) return <Cargando />;
 
   const grupo = sesion.estado.grupos.find((g) => g.id === id);
@@ -44,10 +49,10 @@ export function FormularioGasto() {
     );
   }
   // Componente aparte para que sus estados arranquen con los datos del grupo ya cargados.
-  return <Formulario grupo={grupo} yo={yo} />;
+  return <Formulario key={vuelta} grupo={grupo} yo={yo} alGuardar={terminar} />;
 }
 
-function Formulario({ grupo, yo }: { grupo: Grupo; yo: string }) {
+function Formulario({ grupo, yo, alGuardar }: { grupo: Grupo; yo: string; alGuardar: () => void }) {
   const router = useRouter();
   const integrantes = grupo.integrantes;
   const nombre = (id: string) => (id === yo ? "Vos" : (integrantes.find((i) => i.id === id)?.nombre ?? ""));
@@ -56,7 +61,9 @@ function Formulario({ grupo, yo }: { grupo: Grupo; yo: string }) {
   const [descripcion, setDescripcion] = useState("");
   const [monto, setMonto] = useState("");
   const [categoria, setCategoria] = useState<string>("Súper");
-  const [pagadoPor, setPagadoPor] = useState(yo);
+  const [quienPago, setPagadoPor] = useState(yo);
+  // Si justo se fue del grupo quien estaba elegido, volvemos a «Vos».
+  const pagadoPor = integrantes.some((i) => i.id === quienPago) ? quienPago : yo;
   const [modo, setModo] = useState<TipoReparto>(() => repartoSugerido(grupo));
   const [porcentajes, setPorcentajes] = useState<Record<string, string>>(() => {
     const parejo = Math.floor(100 / integrantes.length);
@@ -68,10 +75,11 @@ function Formulario({ grupo, yo }: { grupo: Grupo; yo: string }) {
   const [guardando, empezar] = useTransition();
 
   const montoCentavos = monto.trim() ? parsearMonto(monto) : null;
+  // Solo los de hoy: el grupo puede cambiar con el formulario abierto.
   const pctNumeros = Object.fromEntries(
-    Object.entries(porcentajes).map(([k, v]) => [k, Number(v.replace(",", ".")) || 0]),
+    integrantes.map((i) => [i.id, Number((porcentajes[i.id] ?? "").replace(",", ".")) || 0]),
   );
-  const sumaPct = Math.round(Object.values(pctNumeros).reduce((s, v) => s + v, 0) * 100) / 100;
+  const sumaPct = sumaDePorcentajes(Object.values(pctNumeros));
 
   // Vista previa: cuánto pone cada uno, con la misma cuenta que se va a guardar.
   let partes: Record<string, number> | null = null;
@@ -91,23 +99,27 @@ function Formulario({ grupo, yo }: { grupo: Grupo; yo: string }) {
     }
     // Las partes las vuelve a calcular el servidor: acá solo se manda lo que se eligió.
     empezar(async () => {
-      const r = await cargarGasto(grupo.id, {
-        descripcion,
-        categoria,
-        montoCentavos,
-        pagadoPor,
-        modo,
-        porcentajes: pctNumeros,
-      });
-      if (r.ok) router.push(`/grupos/${grupo.id}`);
-      else setError(r.error);
+      const r = await intentar(() =>
+        cargarGasto(grupo.id, {
+          descripcion,
+          categoria,
+          montoCentavos,
+          pagadoPor,
+          modo,
+          porcentajes: pctNumeros,
+          partesVistas: partes ?? undefined,
+        }),
+      );
+      if (!r.ok) return setError(r.error);
+      alGuardar();
+      router.push(`/grupos/${grupo.id}`);
     });
   }
 
   return (
     <Pantalla>
       <Encabezado volverA={`/grupos/${grupo.id}`} titulo="Nuevo gasto" bajada={grupo.nombre} />
-      <form onSubmit={guardar} className="flex flex-col gap-6">
+      <form onSubmit={guardar} onChange={() => setError("")} className="flex flex-col gap-6">
         <Campo
           id="descripcion"
           etiqueta="¿En qué fue?"
@@ -173,7 +185,7 @@ function Formulario({ grupo, yo }: { grupo: Grupo; yo: string }) {
               </label>
             ))}
             <p className={`text-sm ${sumaPct === 100 ? "text-tinta-suave" : "font-semibold text-frambuesa"}`}>
-              Suman {sumaPct} %{sumaPct === 100 ? "" : " (tienen que sumar 100 %)"}
+              Suman {formatearPorcentaje(sumaPct)} %{sumaPct === 100 ? "" : " (tienen que sumar 100 %)"}
             </p>
           </Tarjeta>
         )}
@@ -185,7 +197,7 @@ function Formulario({ grupo, yo }: { grupo: Grupo; yo: string }) {
               {integrantes.map((i) => (
                 <li key={i.id} className="flex justify-between">
                   <span>{i.id === yo ? "Vos ponés" : `${i.nombre} pone`}</span>
-                  <span className="font-bold">{formatearPesos(partes[i.id] ?? 0, (partes[i.id] ?? 0) % 100 !== 0)}</span>
+                  <span className="font-bold">{formatearPesos(partes[i.id] ?? 0)}</span>
                 </li>
               ))}
             </ul>

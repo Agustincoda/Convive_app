@@ -1,12 +1,24 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatearEntrada, formatearMonto, parsearMonto } from "./moneda.ts";
+import { formatearEntrada, formatearMonto, parsearMonto, type Moneda } from "./moneda.ts";
+
+/** formatearMonto separa el símbolo con un espacio que no se corta; acá se compara como se lee. */
+const leer = (centavos: number, moneda?: Moneda, conDecimales?: boolean) =>
+  formatearMonto(centavos, moneda, conDecimales).replace("\u00a0", " ");
 
 test("formatear montos en pesos y en dólares", () => {
-  assert.equal(formatearMonto(1_200_000_00), "$ 1.200.000");
-  assert.equal(formatearMonto(1_200_000_00, "USD"), "US$ 1.200.000");
-  assert.equal(formatearMonto(1_500_50, "ARS", true), "$ 1.500,50");
-  assert.equal(formatearMonto(0), "$ 0");
+  assert.equal(leer(1_200_000_00), "$ 1.200.000");
+  assert.equal(leer(1_200_000_00, "USD"), "US$ 1.200.000");
+  assert.equal(leer(1_500_50, "ARS", true), "$ 1.500,50");
+  assert.equal(leer(0), "$ 0");
+});
+
+test("los centavos se ven solo si hay: lo que se lee es lo que se transfiere", () => {
+  assert.equal(leer(5_000_00), "$ 5.000");
+  assert.equal(leer(5_000_01), "$ 5.000,01");
+  assert.equal(leer(3_333_30), "$ 3.333,30");
+  assert.equal(leer(40), "$ 0,40");
+  assert.equal(leer(-1_50), "$ -1,50");
 });
 
 test("formato en vivo mientras se escribe", () => {

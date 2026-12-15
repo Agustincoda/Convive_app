@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { intentar } from "@/components/intentar";
 import { Boton, MensajeError } from "@/components/ui";
 import { entrarConGoogle } from "@/lib/datos/acciones";
 
@@ -15,7 +16,7 @@ export function BotonGoogle({ errorInicial = "", despues }: { errorInicial?: str
   function entrar() {
     setError("");
     empezar(async () => {
-      const r = await entrarConGoogle(despues);
+      const r = await intentar(() => entrarConGoogle(despues), "No pudimos conectar con Google. Probá de nuevo.");
       if (r && !r.ok) setError(r.error);
     });
   }

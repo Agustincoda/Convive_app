@@ -1,8 +1,9 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useLayoutEffect, useState, useTransition } from "react";
 import { BarraSuperior } from "@/components/barra";
+import { intentar } from "@/components/intentar";
 import { useSesion } from "@/components/useSesion";
 import {
   Boton,
@@ -61,6 +62,8 @@ export function DetalleGasto() {
 function Detalle({ estado, gasto, grupo, yo }: { estado: Estado; gasto: GastoGuardado; grupo: Grupo; yo: string }) {
   const router = useRouter();
   const [error, setError] = useState("");
+  // Next recuerda la pantalla al salir: el mensaje no tiene que estar ahí si vuelve.
+  useLayoutEffect(() => () => setError(""), []);
   // Mientras el servidor guarda, los botones se apagan (para no mandar dos veces lo mismo).
   const [guardando, empezar] = useTransition();
   const nombre = (id: string) => (id === yo ? "Vos" : nombreEn(grupo, id));
@@ -73,7 +76,7 @@ function Detalle({ estado, gasto, grupo, yo }: { estado: Estado; gasto: GastoGua
   /** Corre una acción del servidor y muestra el error si lo hay. Al volver, la pantalla ya tiene los datos nuevos. */
   function hacer(accion: () => Promise<Resultado>, despues?: () => void) {
     empezar(async () => {
-      const r = await accion();
+      const r = await intentar(accion);
       setError(r.ok ? "" : r.error);
       if (r.ok) despues?.();
     });
@@ -238,7 +241,7 @@ function MiParte({
   return (
     <Tarjeta className="flex flex-col gap-4">
       <h2 className="font-titulo text-xl font-semibold">Te toca pasarle a {pagador.nombre}</h2>
-      <DatoCopiable etiqueta="Monto" valor={formatearPesos(monto, monto % 100 !== 0)} copiar={(monto / 100).toFixed(monto % 100 ? 2 : 0).replace(".", ",")} />
+      <DatoCopiable etiqueta="Monto" valor={formatearPesos(monto)} copiar={(monto / 100).toFixed(monto % 100 ? 2 : 0).replace(".", ",")} />
       {pagador.alias ? (
         <DatoCopiable etiqueta={`Alias o CVU de ${pagador.nombre}`} valor={pagador.alias} copiar={pagador.alias} />
       ) : (

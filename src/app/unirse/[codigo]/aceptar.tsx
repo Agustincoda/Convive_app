@@ -3,21 +3,25 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Boton, BotonLink, Cargando, Encabezado, MensajeError, Pantalla, Tarjeta } from "@/components/ui";
+import { intentar } from "@/components/intentar";
+import { useReinicioAlSalir } from "@/components/useReinicioAlSalir";
 import { unirseAGrupo } from "@/lib/datos/acciones";
 import type { TipoEspacio } from "@/lib/reparto";
 
-/** La invitación abierta: qué grupo es, quién invita y qué ven los demás si te unís. */
-export function Aceptar({
-  codigo,
-  nombre,
-  tipo,
-  invita,
-}: {
+interface Datos {
   codigo: string;
   nombre: string;
   tipo: TipoEspacio;
   invita: string | null;
-}) {
+}
+
+/** La invitación abierta: qué grupo es, quién invita y qué ven los demás si te unís. */
+export function Aceptar(datos: Datos) {
+  const [vuelta, terminar] = useReinicioAlSalir();
+  return <Invitacion key={vuelta} {...datos} alUnirse={terminar} />;
+}
+
+function Invitacion({ codigo, nombre, tipo, invita, alUnirse }: Datos & { alUnirse: () => void }) {
   const router = useRouter();
   const [error, setError] = useState("");
   const [uniendo, empezar] = useTransition();
@@ -28,9 +32,10 @@ export function Aceptar({
   function unirme() {
     setError("");
     empezar(async () => {
-      const r = await unirseAGrupo(codigo);
+      const r = await intentar(() => unirseAGrupo(codigo));
       if (!r.ok) return setError(r.error);
       setListo(true);
+      alUnirse();
       router.replace(`/grupos/${r.grupoId}`);
     });
   }

@@ -18,14 +18,17 @@ const MAX_DIGITOS = 12;
 
 /**
  * Formatea centavos para mostrar: 120000000 → "$ 1.200.000"; en USD → "US$ 1.200.000".
- * Siempre con punto de miles y coma decimal (como se escribe en Argentina).
+ * Siempre con punto de miles y coma decimal (como se escribe en Argentina). Los centavos se
+ * muestran solo si hay: «$ 5.000» pero «$ 5.000,01», así lo que se lee es lo que se transfiere.
  */
 export function formatearMonto(centavos: number, moneda: Moneda = "ARS", conDecimales = false): string {
+  const decimales = conDecimales || centavos % 100 !== 0 ? 2 : 0;
   const numero = new Intl.NumberFormat("es-AR", {
-    minimumFractionDigits: conDecimales ? 2 : 0,
-    maximumFractionDigits: conDecimales ? 2 : 0,
+    minimumFractionDigits: decimales,
+    maximumFractionDigits: decimales,
   }).format(centavos / 100);
-  return `${MONEDAS[moneda].simbolo} ${numero}`;
+  // Espacio que no se corta: si no entra en el renglón, el $ baja junto con el número.
+  return `${MONEDAS[moneda].simbolo}\u00a0${numero}`;
 }
 
 /**

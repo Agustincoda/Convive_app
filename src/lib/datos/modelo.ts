@@ -252,6 +252,16 @@ export function repartoSugerido(grupo: Grupo): TipoReparto {
   ).tipo;
 }
 
+/** Suma porcentajes redondeando a dos decimales: 33,3 + 33,3 + 33,4 da 100 y no 99,99999. */
+export function sumaDePorcentajes(valores: number[]): number {
+  return Math.round(valores.reduce((s, v) => s + v, 0) * 100) / 100;
+}
+
+/** 99.9 → "99,9", como se escribe acá. */
+export function formatearPorcentaje(n: number): string {
+  return String(n).replace(".", ",");
+}
+
 /** Calcula las partes de un gasto. `porcentajes` solo se usa en modo manual. */
 export function calcularPartes(
   grupo: Grupo,
@@ -276,9 +286,9 @@ export function calcularPartes(
       valores.every((v) => typeof v === "number" && Number.isFinite(v) && v >= 0),
       "Los porcentajes no pueden ser negativos.",
     );
-    const suma = valores.reduce((s, v) => s + v, 0);
-    if (Math.round(suma * 100) !== 100 * 100) {
-      throw new Error(`Los porcentajes tienen que sumar 100 % (ahora suman ${suma} %).`);
+    const suma = sumaDePorcentajes(valores);
+    if (suma !== 100) {
+      throw new Error(`Los porcentajes tienen que sumar 100 % (ahora suman ${formatearPorcentaje(suma)} %).`);
     }
     reparto = {
       tipo: "manual",
@@ -295,6 +305,8 @@ export interface DatosGasto {
   pagadoPor: MiembroId;
   modo: TipoReparto;
   porcentajes?: Record<MiembroId, number>;
+  /** Lo que mostraba «Así queda» al guardar: el servidor revisa que sea lo mismo que va a guardar. */
+  partesVistas?: Record<MiembroId, number>;
 }
 
 export interface GastoValidado {
@@ -304,6 +316,24 @@ export interface GastoValidado {
   pagadoPor: MiembroId;
   modo: TipoReparto;
   partes: Record<MiembroId, number>;
+}
+
+/**
+ * ¿Cambió el grupo entre que la persona vio «Así queda» y tocó guardar? Pasa si alguien se unió,
+ * se fue o cambió su ingreso. Devuelve el mensaje para avisarle, o null si sigue todo igual.
+ */
+export function cambioDesdeLaVista(
+  vistas: Record<MiembroId, number>,
+  partes: Record<MiembroId, number>,
+): string | null {
+  const ids = Object.keys(partes);
+  if (Object.keys(vistas).length !== ids.length || ids.some((id) => !(id in vistas))) {
+    return "Alguien se sumó o se fue del grupo recién. Fijate cómo queda y guardalo de nuevo.";
+  }
+  if (ids.some((id) => vistas[id] !== partes[id])) {
+    return "Los porcentajes del grupo cambiaron recién. Fijate cómo queda y guardalo de nuevo.";
+  }
+  return null;
 }
 
 /** El mismo tope que pone la base: hasta 999.999.999.999,99. */
@@ -352,8 +382,28 @@ export function gastosDe(estado: Estado, grupoId: string): GastoGuardado[] {
 
 export type EstadoParte = "pendiente" | EstadoPago;
 
+/**
+ * Los pagos agrupados por gasto (un Map<String, List<Pago>> de Java), para no recorrer la lista
+ * entera por cada gasto. Se arma una vez por lista de pagos y se guarda mientras esa lista exista.
+ */
+const indices = new WeakMap<PagoDeParte[], Map<string, PagoDeParte[]>>();
+
+function pagosDelGasto(estado: Estado, gastoId: string): PagoDeParte[] {
+  let indice = indices.get(estado.pagos);
+  if (!indice) {
+    indice = new Map();
+    for (const p of estado.pagos) {
+      const lista = indice.get(p.gastoId);
+      if (lista) lista.push(p);
+      else indice.set(p.gastoId, [p]);
+    }
+    indices.set(estado.pagos, indice);
+  }
+  return indice.get(gastoId) ?? [];
+}
+
 export function pagoDe(estado: Estado, gastoId: string, de: MiembroId): PagoDeParte | undefined {
-  return estado.pagos.find((p) => p.gastoId === gastoId && p.de === de);
+  return pagosDelGasto(estado, gastoId).find((p) => p.de === de);
 }
 
 export function estadoDeParte(estado: Estado, gastoId: string, de: MiembroId): EstadoParte {
@@ -373,7 +423,7 @@ export function gastoSaldado(estado: Estado, gasto: GastoGuardado): boolean {
 
 /** ¿Lo puedo borrar? Solo quien lo cargó, y si nadie avisó ni confirmó un pago. La base lo vuelve a revisar. */
 export function puedoBorrarGasto(estado: Estado, gasto: GastoGuardado): boolean {
-  return gasto.cargadoPor === estado.usuario?.id && !estado.pagos.some((p) => p.gastoId === gasto.id);
+  return gasto.cargadoPor === estado.usuario?.id && pagosDelGasto(estado, gasto.id).length === 0;
 }
 
 /** Cuántos gastos saldados se muestran en la lista del grupo con el plan gratis. */
@@ -381,8 +431,8 @@ export const SALDADOS_A_MOSTRAR = 10;
 
 /** Cuándo quedó saldado un gasto: la última confirmación (o la fecha del gasto si no había nada que pasar). */
 function saldadoEn(estado: Estado, gasto: GastoGuardado): string {
-  return estado.pagos
-    .filter((p) => p.gastoId === gasto.id && p.estado === "confirmado" && p.confirmadoEn)
+  return pagosDelGasto(estado, gasto.id)
+    .filter((p) => p.estado === "confirmado" && p.confirmadoEn)
     .reduce((ultima, p) => (p.confirmadoEn! > ultima ? p.confirmadoEn! : ultima), gasto.fecha);
 }
 

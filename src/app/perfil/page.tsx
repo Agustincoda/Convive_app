@@ -3,6 +3,8 @@
 import { useState, useTransition, type FormEvent } from "react";
 import { BarraSuperior } from "@/components/barra";
 import { CampoMonto } from "@/components/campo-monto";
+import { intentar } from "@/components/intentar";
+import { useReinicioAlSalir } from "@/components/useReinicioAlSalir";
 import { useSesion } from "@/components/useSesion";
 import { Boton, Campo, Cargando, Encabezado, MensajeError, Pantalla, Tarjeta } from "@/components/ui";
 import { cerrarSesion, editarPerfil } from "@/lib/datos/acciones";
@@ -14,6 +16,7 @@ import { parsearMonto } from "@/lib/reparto";
 export default function Perfil() {
   const sesion = useSesion();
   const [saliendo, empezar] = useTransition();
+  const [vuelta, terminar] = useReinicioAlSalir();
   if (!sesion) return <Cargando />;
   const { usuario } = sesion;
 
@@ -24,7 +27,7 @@ export default function Perfil() {
         titulo="Tu perfil"
         bajada={usuario.email ? `Entrás con Google: ${usuario.email}` : "Entrás con Google."}
       />
-      <TusDatos usuario={usuario} />
+      <TusDatos key={vuelta} usuario={usuario} alGuardar={terminar} />
       <TuPlan usuario={usuario} />
       <Boton
         variante="suave"
@@ -44,7 +47,7 @@ function textoDeMonto(centavos: number | null): string {
   return formatearEntrada(String(centavos / 100).replace(".", ","));
 }
 
-function TusDatos({ usuario }: { usuario: Usuario }) {
+function TusDatos({ usuario, alGuardar }: { usuario: Usuario; alGuardar: () => void }) {
   const [nombre, setNombre] = useState(usuario.nombre);
   const [ingreso, setIngreso] = useState(textoDeMonto(usuario.ingresoCentavos));
   const [alias, setAlias] = useState(usuario.alias);
@@ -67,9 +70,10 @@ function TusDatos({ usuario }: { usuario: Usuario }) {
     }
     setError("");
     empezar(async () => {
-      const r = await editarPerfil({ nombre, ingresoCentavos, alias });
-      if (r.ok) setGuardado(true);
-      else setError(r.error);
+      const r = await intentar(() => editarPerfil({ nombre, ingresoCentavos, alias }));
+      if (!r.ok) return setError(r.error);
+      setGuardado(true);
+      alGuardar();
     });
   }
 

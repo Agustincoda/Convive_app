@@ -1,7 +1,9 @@
 import "server-only";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { connection } from "next/server";
 import { cache } from "react";
 import { conectar } from "@/lib/supabase/servidor";
+import { leerGastos } from "./leer-gastos";
 import { recortarHistorial, type Estado, type Grupo, type Integrante } from "./modelo";
 
 /**
@@ -24,13 +26,15 @@ export const leerSesion = cache(async (): Promise<Sesion> => {
   const supabase = await conectar();
 
   // getClaims verifica la firma de la sesión: una cookie inventada no pasa.
-  const { data: sesion } = await supabase.auth.getClaims();
+  const { data: sesion, error: sinRespuesta } = await supabase.auth.getClaims();
+  // Si Supabase no contestó no sabemos si hay sesión: es un error, no alguien que no entró.
+  if (isAuthRetryableFetchError(sinRespuesta)) throw new Error("No pudimos leer tu cuenta.", { cause: sinRespuesta });
   if (!sesion) return { tipo: "sin_sesion" };
   const { sub: id, email, user_metadata: deGoogle } = sesion.claims;
 
   // Las consultas salen juntas (como lanzar varios CompletableFuture y esperarlos a todos).
   // La base devuelve solo lo de los grupos de los que es parte.
-  const [perfil, grupos, integrantes, gastos, partes] = await Promise.all([
+  const [perfil, grupos, integrantes, movimientos] = await Promise.all([
     supabase
       .from("perfiles")
       .select("nombre, ingreso_centavos, alias, plan, tutorial_visto, creado_en")
@@ -38,14 +42,9 @@ export const leerSesion = cache(async (): Promise<Sesion> => {
       .maybeSingle(),
     supabase.from("grupos").select("id, nombre, tipo, codigo, anfitrion, creado_en").order("creado_en"),
     supabase.rpc("integrantes_de_mis_grupos"),
-    supabase
-      .from("gastos")
-      .select("id, grupo_id, descripcion, categoria, monto_centavos, modo, pagado_por, cargado_por, fecha"),
-    supabase
-      .from("partes")
-      .select("gasto_id, grupo_id, usuario_id, monto_centavos, estado, avisada_en, confirmada_en"),
+    leerGastos(supabase),
   ]);
-  const error = perfil.error ?? grupos.error ?? integrantes.error ?? gastos.error ?? partes.error;
+  const error = perfil.error ?? grupos.error ?? integrantes.error;
   if (error) throw new Error("No pudimos leer tu cuenta.", { cause: error });
   const fila = perfil.data;
 
@@ -54,7 +53,6 @@ export const leerSesion = cache(async (): Promise<Sesion> => {
     return { tipo: "sin_perfil", nombreSugerido: typeof nombre === "string" ? nombre.slice(0, 40) : "" };
   }
   const todos = integrantes.data ?? [];
-  const pagadoPor = new Map((gastos.data ?? []).map((g) => [g.id, g.pagado_por]));
 
   const estado: Estado = {
     usuario: {
@@ -92,34 +90,7 @@ export const leerSesion = cache(async (): Promise<Sesion> => {
         saldadosOcultos: 0,
       }),
     ),
-    gastos: (gastos.data ?? []).map((g) => ({
-      id: g.id,
-      grupoId: g.grupo_id,
-      descripcion: g.descripcion,
-      categoria: g.categoria,
-      montoCentavos: g.monto_centavos,
-      modo: g.modo,
-      pagadoPor: g.pagado_por,
-      cargadoPor: g.cargado_por,
-      fecha: g.fecha,
-      // Cada gasto lleva sus partes como { "id de cuenta": centavos }.
-      partes: Object.fromEntries(
-        (partes.data ?? []).filter((p) => p.gasto_id === g.id).map((p) => [p.usuario_id, p.monto_centavos]),
-      ),
-    })),
-    // En pantalla, una parte pendiente es «sin pago». La parte de quien pagó no es un pago.
-    pagos: (partes.data ?? [])
-      .filter((p) => p.estado !== "pendiente" && p.usuario_id !== pagadoPor.get(p.gasto_id) && p.monto_centavos > 0)
-      .map((p) => ({
-        grupoId: p.grupo_id,
-        gastoId: p.gasto_id,
-        de: p.usuario_id,
-        para: pagadoPor.get(p.gasto_id)!,
-        montoCentavos: p.monto_centavos,
-        estado: p.estado === "avisada" ? ("avisado" as const) : ("confirmado" as const),
-        avisadoEn: p.avisada_en,
-        confirmadoEn: p.confirmada_en,
-      })),
+    ...movimientos,
   };
   // Con el plan gratis, de los saldados solo viajan los últimos 10 de cada grupo.
   const visible = recortarHistorial(estado);

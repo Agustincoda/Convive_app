@@ -224,7 +224,7 @@ export function cuentasConCadaUno(
   return r;
 }
 
-/** Formatea centavos como pesos argentinos: 1520000 → "$ 15.200". */
+/** Formatea centavos como pesos argentinos: 1520000 → "$ 15.200"; con centavos, "$ 15.200,50". */
 export function formatearPesos(centavos: number, conDecimales = false): string {
   return formatearMonto(centavos, "ARS", conDecimales);
 }

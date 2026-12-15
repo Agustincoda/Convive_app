@@ -4,7 +4,8 @@
  */
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { borrarPersonas, existeGrupo, personaConPerfil, visitante, type Persona } from "./ayuda.ts";
+import { leerGastos } from "../../src/lib/datos/leer-gastos.ts";
+import { borrarPersonas, cargarMuchosGastos, existeGrupo, personaConPerfil, visitante, type Persona } from "./ayuda.ts";
 
 const SIN_PERMISO = "42501";
 
@@ -223,4 +224,26 @@ test("borrar el grupo: solo la anfitriona, y se va con todos sus gastos", async 
   assert.equal((await kari.base.rpc("borrar_grupo", { p_grupo: g.id })).error, null);
   assert.equal(existeGrupo(g.id), false);
   assert.deepEqual((await leo.base.from("gastos").select("id").eq("id", gasto!)).data, []);
+});
+
+test("leer los gastos: llegan todos con sus partes, aunque pasen las 1000 filas que manda Supabase", async () => {
+  const dora = await personaConPerfil("Dora");
+  const ema = await personaConPerfil("Ema");
+  const grupo = await grupoCon(dora, ema);
+  cargarMuchosGastos(grupo.id, dora, ema, 1_050);
+  // Uno pagado, para ver que los pagos salen de las mismas partes.
+  const { data: uno } = await ema.base.from("gastos").select("id").eq("grupo_id", grupo.id).limit(1).single();
+  assert.equal((await ema.base.rpc("avisar_pago", { p_gasto: uno!.id })).error, null);
+
+  const { gastos, pagos } = await leerGastos(ema.base);
+  assert.equal(gastos.length, 1_050);
+  assert.equal(new Set(gastos.map((g) => g.id)).size, 1_050);
+  assert.ok(gastos.every((g) => g.partes[dora.id] === 100_00 && g.partes[ema.id] === 100_00));
+  // La parte de quien pagó no es un pago: solo aparece el aviso de Ema.
+  assert.deepEqual(
+    pagos.map((p) => [p.gastoId, p.de, p.para, p.montoCentavos, p.estado]),
+    [[uno!.id, ema.id, dora.id, 100_00, "avisado"]],
+  );
+  // Y cada uno sigue viendo solo lo de sus grupos.
+  assert.deepEqual((await leerGastos(caro.base)).gastos.filter((g) => g.grupoId === grupo.id), []);
 });
