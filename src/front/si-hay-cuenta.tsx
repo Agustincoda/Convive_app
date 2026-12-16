@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { useSesionDelServidor } from "@/components/proveedor-sesion";
+import { useSesionDelServidor } from "@/front/proveedor-sesion";
 
 /** Si ya entró, la bienvenida no hace falta. (Si le falta el perfil, /inicio la manda a completarlo.) */
 export function SiHayCuentaIrAInicio() {

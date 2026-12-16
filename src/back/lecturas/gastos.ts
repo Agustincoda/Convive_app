@@ -9,7 +9,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../supabase/tipos.ts";
-import type { GastoGuardado, PagoDeParte } from "./modelo.ts";
+import type { GastoGuardado, PagoDeParte } from "../../reglas/modelo.ts";
 
 const POR_TANDA = 1000;
 

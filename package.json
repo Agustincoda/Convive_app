@@ -12,7 +12,7 @@
     "base": "node --env-file=.env.local node_modules/supabase/dist/supabase.js start",
     "base:apagar": "supabase stop",
     "base:de-cero": "supabase db reset",
-    "base:tipos": "supabase gen types typescript --local > src/lib/supabase/tipos.ts",
+    "base:tipos": "supabase gen types typescript --local > src/back/supabase/tipos.ts",
     "test:base": "node --test \"supabase/tests/**/*.test.ts\""
   },
   "dependencies": {

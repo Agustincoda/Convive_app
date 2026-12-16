@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
-import { esRutaDeInvitacion } from "@/lib/datos/modelo";
-import { conectar } from "@/lib/supabase/servidor";
+import { esRutaDeInvitacion } from "@/reglas/modelo";
+import { conectar } from "@/back/supabase/servidor";
 
 /**
  * Acá vuelve la persona después de elegir su cuenta de Google. Google no nos da la sesión:

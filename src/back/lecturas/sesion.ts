@@ -2,9 +2,9 @@ import "server-only";
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { connection } from "next/server";
 import { cache } from "react";
-import { conectar } from "@/lib/supabase/servidor";
-import { leerGastos } from "./leer-gastos";
-import { recortarHistorial, type Estado, type Grupo, type Integrante } from "./modelo";
+import { conectar } from "@/back/supabase/servidor";
+import { leerGastos } from "./gastos";
+import { recortarHistorial, type Estado, type Grupo, type Integrante } from "@/reglas/modelo";
 
 /**
  * Las tres situaciones posibles de quien abre la app. Es una «unión discriminada»: como una

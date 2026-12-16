@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { leerGastos } from "../../src/lib/datos/leer-gastos.ts";
+import { leerGastos } from "../../src/back/lecturas/gastos.ts";
 import { borrarPersonas, cargarMuchosGastos, existeGrupo, personaConPerfil, visitante, type Persona } from "./ayuda.ts";
 
 const SIN_PERMISO = "42501";

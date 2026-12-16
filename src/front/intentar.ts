@@ -1,5 +1,5 @@
 import { unstable_rethrow } from "next/navigation";
-import type { Resultado } from "@/lib/datos/acciones";
+import type { Resultado } from "@/back/acciones/comun";
 
 /**
  * Llama a una acción del servidor. Si se corta la conexión, la llamada tira un error que rompería

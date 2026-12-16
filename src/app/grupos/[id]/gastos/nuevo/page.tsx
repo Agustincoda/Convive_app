@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { Cargando } from "@/components/ui";
+import { Cargando } from "@/front/ui";
 import { FormularioGasto } from "./formulario";
 
 export default function PaginaNuevoGasto() {

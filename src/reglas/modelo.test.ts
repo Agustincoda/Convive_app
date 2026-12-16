@@ -34,7 +34,7 @@ import {
   type PagoDeParte,
   type Usuario,
 } from "./modelo.ts";
-import { cuentasConCadaUno, type TipoEspacio } from "../reparto.ts";
+import { cuentasConCadaUno, type TipoEspacio } from "./reparto.ts";
 
 const YO = "yo";
 
@@ -95,6 +95,18 @@ function conGrupo(
   return { estado: { ...estado, grupos: [...estado.grupos, grupo] }, grupo };
 }
 
+test("textos: se guardan como se escriben, sin caracteres invisibles", () => {
+  const nombre = (n: unknown) => validarPerfil({ nombre: n as string, ingresoCentavos: null, alias: "" }).nombre;
+  // Signos que en otro lado serían peligrosos: acá son texto y nada más.
+  for (const n of ["O'Brien", "Casa <3", "'; drop table perfiles; --", "<script>alert(1)</script>", "Ñandú 👨‍👩‍👧"]) {
+    assert.equal(nombre(n), n);
+  }
+  assert.equal(nombre("Ju\u200Bli"), "Juli"); // espacio de ancho cero
+  assert.equal(nombre("\u202EiluJ"), "iluJ"); // da vuelta el texto en pantalla
+  assert.equal(nombre("Ana\n\tMaría"), "Ana María");
+  for (const vacio of ["\u200B", "   ", null, 7, { $gt: "" }]) assert.throws(() => nombre(vacio), /llamás/);
+});
+
 test("perfil: limpia espacios y valida nombre, ingreso y alias", () => {
   assert.deepEqual(validarPerfil({ nombre: "  Agus  C ", ingresoCentavos: null, alias: " agus.mp " }), {
     nombre: "Agus C",
@@ -106,7 +118,10 @@ test("perfil: limpia espacios y valida nombre, ingreso y alias", () => {
   assert.throws(() => validarPerfil({ ...bien, nombre: "a".repeat(41) }), /muy largo/);
   assert.throws(() => validarPerfil({ ...bien, ingresoCentavos: 0 }), /ingreso/);
   assert.throws(() => validarPerfil({ ...bien, ingresoCentavos: 1000.5 }), /ingreso/);
-  assert.throws(() => validarPerfil({ ...bien, alias: "a".repeat(61) }), /alias/);
+  for (const alias of ["a".repeat(21), "corto", "con_guion_bajo", "ñandu.mp", "http://sitio.com/x", "1".repeat(21)]) {
+    assert.throws(() => validarPerfil({ ...bien, alias }), /alias/, alias);
+  }
+  assert.equal(validarPerfil({ ...bien, alias: "0000003100 0123456789 01" }).alias, "0000003100012345678901");
 });
 
 test("grupo: limpia el nombre y valida el tipo", () => {

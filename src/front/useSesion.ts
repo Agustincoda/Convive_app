@@ -2,8 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo } from "react";
-import { useSesionDelServidor } from "@/components/proveedor-sesion";
-import type { Estado, Usuario } from "@/lib/datos/modelo";
+import { useSesionDelServidor } from "@/front/proveedor-sesion";
+import type { Estado, Usuario } from "@/reglas/modelo";
 
 /**
  * Perfil, grupos y gastos tal como los leyó el servidor (ver sesion.ts).

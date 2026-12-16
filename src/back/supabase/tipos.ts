@@ -5,7 +5,41 @@ export type Database = {
   
   "public": {
           Tables: {
-            "gastos": {
+            "arrepentimientos": {
+                  Row: {
+                    "atendido_en": string | null,"codigo": string,"mail": string,"pago_id": string | null,"pedido_en": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "atendido_en"?: string | null,"codigo": string,"mail": string,"pago_id"?: string | null,"pedido_en"?: string
+                  }
+                  Update: {
+                    "atendido_en"?: string | null,"codigo"?: string,"mail"?: string,"pago_id"?: string | null,"pedido_en"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"compras": {
+                  Row: {
+                    "aprobada_en": string | null,"creada_en": string,"devuelta_en": string | null,"estado": Database["public"]['Enums']["estado_compra"],"id": string,"monto_centavos": number,"pago_id": string | null,"usuario_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "aprobada_en"?: string | null,"creada_en"?: string,"devuelta_en"?: string | null,"estado"?: Database["public"]['Enums']["estado_compra"],"id"?: string,"monto_centavos": number,"pago_id"?: string | null,"usuario_id"?: string | null
+                  }
+                  Update: {
+                    "aprobada_en"?: string | null,"creada_en"?: string,"devuelta_en"?: string | null,"estado"?: Database["public"]['Enums']["estado_compra"],"id"?: string,"monto_centavos"?: number,"pago_id"?: string | null,"usuario_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "compras_usuario_id_fkey"
+      columns: ["usuario_id"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"gastos": {
                   Row: {
                     "cargado_por": string,"categoria": string,"descripcion": string,"fecha": string,"grupo_id": string,"id": string,"modo": Database["public"]['Enums']["modo_reparto"],"monto_centavos": number,"pagado_por": string
                   }
@@ -129,7 +163,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "avisar_pago":
+            "aprobar_compra":
+{ Args: { "p_compra": string,"p_monto": number,"p_pago": string }; Returns: string
+                           },
+"avisar_pago":
 { Args: { "p_gasto": string }; Returns: undefined
                            },
 "borrar_gasto":
@@ -144,8 +181,14 @@ isOneToOne: false
 "confirmar_pago":
 { Args: { "p_de": string,"p_gasto": string }; Returns: undefined
                            },
+"crear_compra":
+{ Args: { "p_monto": number,"p_usuario": string }; Returns: string
+                           },
 "crear_grupo":
 { Args: { "p_nombre": string,"p_tipo": Database["public"]['Enums']["tipo_grupo"] }; Returns: string
+                           },
+"devolver_compra":
+{ Args: { "p_pago": string }; Returns: string
                            },
 "es_integrante":
 { Args: { "p_grupo": string }; Returns: boolean
@@ -163,6 +206,9 @@ isOneToOne: false
                            },
 "parte_para_responder":
 { Args: { "p_de": string,"p_gasto": string }; Returns: Database["public"]['Enums']["estado_parte"]
+                           },
+"pedir_arrepentimiento":
+{ Args: { "p_mail": string,"p_pago"?: string }; Returns: string
                            },
 "rechazar_pago":
 { Args: { "p_de": string,"p_gasto": string }; Returns: undefined
@@ -183,7 +229,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "estado_parte": "pendiente"|"avisada"|"confirmada","modo_reparto": "proporcional"|"igualitario"|"manual","moneda": "ARS"|"USD","plan": "gratis"|"premium","tipo_grupo": "pareja"|"grupo"
+            "estado_compra": "pendiente"|"aprobada"|"repetida"|"devuelta","estado_parte": "pendiente"|"avisada"|"confirmada","modo_reparto": "proporcional"|"igualitario"|"manual","moneda": "ARS"|"USD","plan": "gratis"|"premium","tipo_grupo": "pareja"|"grupo"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -299,7 +345,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "estado_parte": ["pendiente", "avisada", "confirmada"],"modo_reparto": ["proporcional", "igualitario", "manual"],"moneda": ["ARS", "USD"],"plan": ["gratis", "premium"],"tipo_grupo": ["pareja", "grupo"]
+            "estado_compra": ["pendiente", "aprobada", "repetida", "devuelta"],"estado_parte": ["pendiente", "avisada", "confirmada"],"modo_reparto": ["proporcional", "igualitario", "manual"],"moneda": ["ARS", "USD"],"plan": ["gratis", "premium"],"tipo_grupo": ["pareja", "grupo"]
           }
         }
 } as const

@@ -1,7 +1,9 @@
 import { Suspense } from "react";
-import { BotonLink, MontoGrande, Pantalla } from "@/components/ui";
-import { formatearPesos, repartir, saldos, transferenciasParaSaldar } from "@/lib/reparto";
-import { SiHayCuentaIrAInicio } from "./si-hay-cuenta";
+import { precioPremium } from "@/back/premium/configuracion";
+import { PieLegal } from "@/front/legales";
+import { BotonLink, MontoGrande, Pantalla } from "@/front/ui";
+import { formatearPesos, repartir, saldos, transferenciasParaSaldar } from "@/reglas/reparto";
+import { SiHayCuentaIrAInicio } from "@/front/si-hay-cuenta";
 
 // Ejemplo fijo para la portada, calculado con la misma lógica que usa la app.
 const ingresos = { vos: 900_000, juli: 600_000 };
@@ -42,6 +44,8 @@ export default function Bienvenida() {
           Ya tengo cuenta
         </BotonLink>
       </div>
+
+      <PieLegal seVendePremium={precioPremium() !== null} />
     </Pantalla>
   );
 }

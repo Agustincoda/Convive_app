@@ -2,9 +2,9 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useLayoutEffect, useState, useTransition } from "react";
-import { BarraSuperior } from "@/components/barra";
-import { intentar } from "@/components/intentar";
-import { useSesion } from "@/components/useSesion";
+import { BarraSuperior } from "@/front/barra";
+import { intentar } from "@/front/intentar";
+import { useSesion } from "@/front/useSesion";
 import {
   Boton,
   BotonLink,
@@ -14,14 +14,9 @@ import {
   MontoGrande,
   Pantalla,
   Tarjeta,
-} from "@/components/ui";
-import {
-  avisarPago,
-  borrarGasto,
-  confirmarPago,
-  rechazarPago,
-  type Resultado,
-} from "@/lib/datos/acciones";
+} from "@/front/ui";
+import { type Resultado } from "@/back/acciones/comun";
+import { avisarPago, borrarGasto, confirmarPago, rechazarPago } from "@/back/acciones/gastos";
 import {
   TEXTO_REPARTO,
   estadoDeParte,
@@ -34,8 +29,8 @@ import {
   type GastoGuardado,
   type Grupo,
   type Integrante,
-} from "@/lib/datos/modelo";
-import { formatearPesos } from "@/lib/reparto";
+} from "@/reglas/modelo";
+import { formatearPesos } from "@/reglas/reparto";
 
 export function DetalleGasto() {
   const { id, gastoId } = useParams<{ id: string; gastoId: string }>();

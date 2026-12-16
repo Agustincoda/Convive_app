@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, use, useEffect, useRef, type ReactNode } from "react";
-import type { Sesion } from "@/lib/datos/sesion";
+import type { Sesion } from "@/back/lecturas/sesion";
 
 /**
  * Pone la sesión que leyó el servidor al alcance de cualquier pantalla. Llega como una promesa

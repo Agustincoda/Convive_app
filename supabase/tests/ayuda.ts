@@ -5,7 +5,7 @@
 import { execSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
-import type { Database } from "../../src/lib/supabase/tipos.ts";
+import type { Database } from "../../src/back/supabase/tipos.ts";
 
 interface Claves {
   API_URL: string;
@@ -31,6 +31,9 @@ const claves = leerClaves();
 const sinGuardarSesion = { auth: { persistSession: false, autoRefreshToken: false } };
 
 const admin = createClient<Database>(claves.API_URL, claves.SECRET_KEY, sinGuardarSesion);
+
+/** El servidor de Convive con su clave secreta, como la usa Premium. */
+export const servidor = admin;
 
 /** Alguien que no entró a la app. */
 export const visitante = () => createClient<Database>(claves.API_URL, claves.PUBLISHABLE_KEY, sinGuardarSesion);
@@ -69,10 +72,7 @@ export async function personaConPerfil(nombre: string, ingresoCentavos: number |
   return p;
 }
 
-/**
- * Simula que compró Premium. Todavía nadie tiene permiso para cambiar el plan (llega en la
- * etapa de Premium), así que lo hace la base local con su usuario dueño.
- */
+/** Le pone Premium a mano, para probar lo que habilita. La compra de verdad se prueba en premium.test.ts. */
 export function hacerPremium(p: Persona): void {
   if (!/^[0-9a-f-]{36}$/.test(p.id)) throw new Error("Id inválido.");
   execSync(
@@ -98,6 +98,14 @@ export function cargarMuchosGastos(grupo: string, pagador: Persona, otro: Person
   // La clave foránea de partes mira los gastos al final de la instrucción, cuando ya están.
   execSync("docker exec -i supabase_db_convive psql -U postgres -v ON_ERROR_STOP=1", {
     input: sql,
+    stdio: ["pipe", "ignore", "inherit"],
+  });
+}
+
+/** Borra lo que dejan los tests de Premium: compras sin dueño y arrepentimientos de prueba. */
+export function limpiarPremium(): void {
+  execSync("docker exec -i supabase_db_convive psql -U postgres -v ON_ERROR_STOP=1", {
+    input: "delete from public.compras where usuario_id is null; delete from public.arrepentimientos where mail like '%@convive.test';",
     stdio: ["pipe", "ignore", "inherit"],
   });
 }

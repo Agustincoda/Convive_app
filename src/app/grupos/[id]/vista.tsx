@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { BarraSuperior } from "@/components/barra";
-import { GuiaPrimerosPasos, marcarQueCompartio } from "@/components/guia";
-import { intentar } from "@/components/intentar";
-import { useSesion } from "@/components/useSesion";
-import { Boton, BotonLink, Cargando, Encabezado, MensajeError, MontoGrande, Pantalla, Tarjeta } from "@/components/ui";
-import { borrarGrupo, salirDeGrupo, type Resultado } from "@/lib/datos/acciones";
+import { BarraSuperior } from "@/front/barra";
+import { GuiaPrimerosPasos, marcarQueCompartio } from "@/front/guia";
+import { intentar } from "@/front/intentar";
+import { useSesion } from "@/front/useSesion";
+import { Boton, BotonLink, Cargando, Encabezado, MensajeError, MontoGrande, Pantalla, Tarjeta } from "@/front/ui";
+import { type Resultado } from "@/back/acciones/comun";
+import { borrarGrupo, salirDeGrupo } from "@/back/acciones/grupos";
 import {
   gastosDe,
   miIdEn,
@@ -25,8 +26,8 @@ import {
   type Grupo,
   type Integrante,
   type SituacionGasto,
-} from "@/lib/datos/modelo";
-import { cuentasConCadaUno, formatearPesos } from "@/lib/reparto";
+} from "@/reglas/modelo";
+import { cuentasConCadaUno, formatearPesos } from "@/reglas/reparto";
 
 export function VistaGrupo() {
   const { id } = useParams<{ id: string }>();

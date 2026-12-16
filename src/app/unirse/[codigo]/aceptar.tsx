@@ -2,11 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Boton, BotonLink, Cargando, Encabezado, MensajeError, Pantalla, Tarjeta } from "@/components/ui";
-import { intentar } from "@/components/intentar";
-import { useReinicioAlSalir } from "@/components/useReinicioAlSalir";
-import { unirseAGrupo } from "@/lib/datos/acciones";
-import type { TipoEspacio } from "@/lib/reparto";
+import { Boton, BotonLink, Cargando, Encabezado, MensajeError, Pantalla, Tarjeta } from "@/front/ui";
+import { intentar } from "@/front/intentar";
+import { useReinicioAlSalir } from "@/front/useReinicioAlSalir";
+import { unirseAGrupo } from "@/back/acciones/grupos";
+import type { TipoEspacio } from "@/reglas/reparto";
 
 interface Datos {
   codigo: string;

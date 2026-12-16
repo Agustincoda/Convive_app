@@ -1,4 +1,4 @@
-import { BotonLink, Encabezado, Pantalla } from "@/components/ui";
+import { BotonLink, Encabezado, Pantalla } from "@/front/ui";
 
 /** Cualquier dirección que no existe. (Los gastos y grupos borrados tienen su propio mensaje.) */
 export default function NoEncontrado() {

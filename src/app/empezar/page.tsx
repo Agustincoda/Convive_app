@@ -2,14 +2,15 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useTransition, type FormEvent } from "react";
-import { BotonGoogle } from "@/components/boton-google";
-import { CampoMonto } from "@/components/campo-monto";
-import { intentar } from "@/components/intentar";
-import { useSesionDelServidor } from "@/components/proveedor-sesion";
-import { Boton, Campo, Cargando, Encabezado, MensajeError, Pantalla } from "@/components/ui";
-import { crearPerfil } from "@/lib/datos/acciones";
-import { esCodigoValido, rutaDeInvitacion } from "@/lib/datos/modelo";
-import { parsearMonto } from "@/lib/reparto";
+import { BotonGoogle } from "@/front/boton-google";
+import { CampoMonto } from "@/front/campo-monto";
+import { intentar } from "@/front/intentar";
+import { useSesionDelServidor } from "@/front/proveedor-sesion";
+import { BotonEnviar } from "@/front/boton-enviar";
+import { Boton, Campo, Cargando, Encabezado, MensajeError, Pantalla } from "@/front/ui";
+import { crearPerfil } from "@/back/acciones/cuenta";
+import { esCodigoValido, rutaDeInvitacion } from "@/reglas/modelo";
+import { parsearMonto } from "@/reglas/reparto";
 
 /**
  * Alta de cuenta. Primero entra con Google; al volver, como todavía no tiene perfil, completa
@@ -88,7 +89,7 @@ function CompletarPerfil({ nombreSugerido }: { nombreSugerido: string }) {
             autoFocus
           />
           <MensajeError>{error}</MensajeError>
-          <Boton type="submit">Seguir</Boton>
+          <BotonEnviar>Seguir</BotonEnviar>
         </form>
       </Pantalla>
     );
@@ -117,14 +118,14 @@ function CompletarPerfil({ nombreSugerido }: { nombreSugerido: string }) {
           autoComplete="off"
           value={alias}
           onChange={(e) => setAlias(e.target.value)}
-          maxLength={60}
+          maxLength={30}
           ayuda="Para que te transfieran cuando les toca pasarte plata. Convive no mueve plata."
         />
         <MensajeError>{error}</MensajeError>
         <div className="flex flex-col gap-2">
-          <Boton type="submit" disabled={creando}>
+          <BotonEnviar disabled={creando}>
             {creando ? "Creando tu cuenta…" : "Crear mi cuenta"}
-          </Boton>
+          </BotonEnviar>
           <Boton variante="suave" onClick={() => setPaso(1)}>
             ‹ Cambiar mi nombre
           </Boton>

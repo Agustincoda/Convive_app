@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { intentar } from "@/components/intentar";
-import { Boton, MensajeError } from "@/components/ui";
-import { entrarConGoogle } from "@/lib/datos/acciones";
+import { intentar } from "@/front/intentar";
+import { AceptaLosTerminos } from "@/front/legales";
+import { Boton, MensajeError } from "@/front/ui";
+import { entrarConGoogle } from "@/back/acciones/cuenta";
 
 /**
  * Lleva a Google a elegir la cuenta. Sirve igual para crear la cuenta que para volver a entrar.
@@ -27,6 +28,7 @@ export function BotonGoogle({ errorInicial = "", despues }: { errorInicial?: str
         {yendo ? "Abriendo Google…" : "Continuar con Google"}
       </Boton>
       <MensajeError>{error}</MensajeError>
+      <AceptaLosTerminos />
     </div>
   );
 }

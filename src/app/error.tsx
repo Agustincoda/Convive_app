@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { startTransition, useEffect } from "react";
-import { Boton, Encabezado, Pantalla } from "@/components/ui";
+import { Boton, Encabezado, Pantalla } from "@/front/ui";
 
 /**
  * Lo que se ve si el servidor no pudo leer los datos (por ejemplo, la base no responde).

@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { MONEDAS, formatearEntrada, type Moneda } from "@/lib/moneda";
+import { MONEDAS, formatearEntrada, type Moneda } from "@/reglas/moneda";
 
 /**
  * Campo para escribir un monto. Muestra el símbolo de la moneda adentro del campo

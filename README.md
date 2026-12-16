@@ -11,8 +11,8 @@
 1. Login con Google y perfiles: **hecho**
 2. Grupos e invitaciones: **hecho**
 3. Gastos, partes, confirmaciones, salir y borrar grupos: **hecho**
-4. Publicar y pagar una parte abriendo Mercado Pago
-5. Premium con Mercado Pago
+4. Publicar en internet y armar la APK (el botón «Abrir Mercado Pago» ya está)
+5. Premium con Mercado Pago: **hecho el código**, falta probarlo con credenciales de prueba
 6. Login con mail y puesta a punto antes de cobrar
 
 Todo se guarda en la base. La campanita de avisos vuelve cuando haya notificaciones; mientras, los pagos para confirmar se ven en el inicio y en cada gasto.
@@ -22,6 +22,7 @@ Todo se guarda en la base. La campanita de avisos vuelve cuando haya notificacio
 - [Next.js](https://nextjs.org) (App Router, Cache Components) + TypeScript
 - [Supabase](https://supabase.com): login y base de datos (Postgres)
 - Tailwind CSS 4, con la paleta de Convive como tokens (`bg-frambuesa`, `bg-vino`, `text-tinta`, …)
+- [Mercado Pago](https://www.mercadopago.com.ar/developers) (Checkout Pro) para comprar Premium
 - Fraunces (títulos y montos) y Nunito (texto), vía `next/font`
 
 ## Para correrlo
@@ -34,7 +35,7 @@ npm run base            # prende la base local (la primera vez descarga varias i
 npm run dev             # http://localhost:3000
 ```
 
-Antes, copiá `.env.example` como `.env.local` y completalo. Ese archivo no se sube a GitHub. Si cambiás los valores de Google, corré `npm run base:apagar` y `npm run base`.
+Antes, copiá `.env.example` como `.env.local` y completalo. Ese archivo no se sube a GitHub. Las variables de Premium son opcionales: sin ellas la app anda igual y Premium figura como «todavía no se puede comprar». Si cambiás los valores de Google, corré `npm run base:apagar` y `npm run base`.
 
 ```bash
 npm test                # reglas de reparto y del modelo
@@ -51,29 +52,14 @@ Las tablas se ven en http://127.0.0.1:54323.
 ## Estructura
 
 ```
-src/
-  app/                  pantallas (App Router):
-                          /            bienvenida
-                          /empezar     crear cuenta con Google + perfil
-                          /ingresar    volver a entrar
-                          /auth/callback   vuelta de Google
-                          /inicio      mis grupos, pagos para confirmar y la guía de primeros pasos
-                          /perfil      datos, plan Gratis / Premium y cerrar sesión
-                          /grupos/nuevo
-                          /unirse      escribir el código de un grupo
-                          /unirse/[codigo]   la invitación: entrar, completar el perfil y unirse
-                          /grupos/[id]                    saldo, integrantes, gastos, salir y borrar
-                          /grupos/[id]/gastos/nuevo       cargar gasto
-                          /grupos/[id]/gastos/[gastoId]   detalle y saldar cada parte
-  components/           piezas de interfaz (ui.tsx), campo de monto, barra, guía de primeros pasos, sesión
-  lib/reparto.ts        reparto proporcional / partes iguales / a mano, saldos
-  lib/moneda.ts         monedas y formato de montos (hoy pesos; preparado para dólares)
-  proxy.ts              corre antes de cada pantalla y renueva la sesión
-  lib/supabase/         conexión a la base y tipos generados
-  lib/datos/sesion.ts   quién está usando la app: perfil, grupos, gastos y partes
-  lib/datos/acciones.ts lo que la pantalla le pide al servidor (entrar, perfil, grupos, gastos, pagos)
-  lib/datos/modelo.ts   reglas puras: validar, repartir, listas de gastos, salir, guía,
-                        plan gratis = 1 grupo administrado y últimos 10 saldados
+src/app/       pantallas y direcciones
+src/front/     piezas de interfaz
+src/back/      servidor: acciones, lecturas, Premium y conexión a la base
+src/reglas/    cuentas y validaciones, las usan los dos
+supabase/      tablas, permisos y tests de la base
 ```
+
+- [ARQUITECTURA.md](ARQUITECTURA.md): qué hay en cada carpeta, cómo se conectan y dónde tocar.
+- [SEGURIDAD.md](SEGURIDAD.md): qué se cuida, dónde van las claves y qué revisar al agregar código.
 
 Los montos se manejan siempre en **centavos enteros**; `repartir()` usa el método del mayor resto para que las partes sumen exacto.

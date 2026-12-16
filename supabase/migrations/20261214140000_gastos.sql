@@ -1,7 +1,7 @@
 -- Etapa 3: gastos, partes y pagos; salir de un grupo y borrarlo.
 --
 -- Un gasto se divide en partes: una por cada integrante, con lo que le toca en centavos.
--- Las partes se calculan en el servidor con src/lib/reparto.ts y se guardan al cargar el
+-- Las partes se calculan en el servidor con src/reglas/reparto.ts y se guardan al cargar el
 -- gasto: si después cambia un ingreso, los gastos viejos no se recalculan.
 --
 -- Como en los grupos, nadie escribe directo: todo pasa por funciones que revisan las reglas.

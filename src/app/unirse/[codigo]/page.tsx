@@ -1,9 +1,9 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { BotonGoogle } from "@/components/boton-google";
-import { BotonLink, Cargando, Encabezado, Pantalla } from "@/components/ui";
-import { esCodigoValido, limpiarCodigo, rutaDeInvitacion } from "@/lib/datos/modelo";
-import { leerInvitacion, leerSesion, type Invitacion } from "@/lib/datos/sesion";
+import { BotonGoogle } from "@/front/boton-google";
+import { BotonLink, Cargando, Encabezado, Pantalla } from "@/front/ui";
+import { esCodigoValido, limpiarCodigo, rutaDeInvitacion } from "@/reglas/modelo";
+import { leerInvitacion, leerSesion, type Invitacion } from "@/back/lecturas/sesion";
 import { FormularioCodigo } from "../formulario-codigo";
 import { Aceptar } from "./aceptar";
 

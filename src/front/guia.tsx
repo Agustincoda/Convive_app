@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useState, useSyncExternalStore, useTransition } from "react";
-import { intentar } from "@/components/intentar";
-import { Boton } from "@/components/ui";
-import { marcarTutorialVisto } from "@/lib/datos/acciones";
-import { pasosDeLaGuia, type Estado, type Grupo } from "@/lib/datos/modelo";
+import { intentar } from "@/front/intentar";
+import { Boton } from "@/front/ui";
+import { marcarTutorialVisto } from "@/back/acciones/cuenta";
+import { pasosDeLaGuia, type Estado, type Grupo } from "@/reglas/modelo";
 
 /**
  * Guía de primeros pasos, sobre la app de verdad: crear el grupo, invitar con el código y

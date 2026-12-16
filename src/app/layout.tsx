@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Nunito } from "next/font/google";
 import { Suspense } from "react";
-import { BorrarDatosViejos, MantenerAlDia, ProveedorSesion } from "@/components/proveedor-sesion";
-import { Cargando } from "@/components/ui";
-import { leerSesion } from "@/lib/datos/sesion";
+import { BorrarDatosViejos, MantenerAlDia, ProveedorSesion } from "@/front/proveedor-sesion";
+import { Cargando } from "@/front/ui";
+import { leerSesion } from "@/back/lecturas/sesion";
 import "./globals.css";
 
 const fraunces = Fraunces({

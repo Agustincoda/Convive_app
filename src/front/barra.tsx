@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEstado } from "@/components/useSesion";
+import { useEstado } from "@/front/useSesion";
 
 /**
  * Barra de arriba: volver (opcional) a la izquierda y el perfil a la derecha.

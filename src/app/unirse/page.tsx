@@ -1,4 +1,4 @@
-import { Encabezado, Pantalla } from "@/components/ui";
+import { Encabezado, Pantalla } from "@/front/ui";
 import { FormularioCodigo } from "./formulario-codigo";
 
 /** Unirse escribiendo el código, para quien no tiene el link a mano. */

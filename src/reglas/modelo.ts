@@ -14,7 +14,7 @@ import {
   type MiembroId,
   type ModoReparto,
   type TipoEspacio,
-} from "../reparto.ts";
+} from "./reparto.ts";
 
 export type Plan = "gratis" | "premium";
 
@@ -109,7 +109,20 @@ export const TEXTO_REPARTO: Record<ModoReparto["tipo"], string> = {
 
 export const CATEGORIAS = ["Alquiler", "Servicios", "Súper", "Casa", "Salidas", "Otros"] as const;
 
-const limpiar = (s: string) => s.trim().replace(/\s+/g, " ");
+/**
+ * Deja un texto listo para guardar: sin espacios de más y sin caracteres invisibles o de control,
+ * que sirven para hacerse pasar por otra persona (dos «Juli» que se ven iguales) o para dar vuelta
+ * el texto en pantalla. No prohíbe comillas, acentos ni signos: «O'Brien» o «Casa <3» valen. Contra
+ * la inyección de SQL o de HTML no hace falta filtrar letras: la base recibe el texto como dato
+ * aparte de la consulta, y React lo muestra como texto.
+ */
+function limpiar(texto: unknown): string {
+  return (typeof texto === "string" ? texto : "")
+    .normalize("NFC")
+    .replace(/\s+/g, " ")
+    .replace(/[\u0000-\u001F\u007F-\u009F\u00AD\u200B\u200E\u200F\u2028-\u202E\u2060-\u2069\uFEFF]/g, "")
+    .trim();
+}
 
 function exigir(condicion: unknown, mensaje: string): asserts condicion {
   if (!condicion) throw new Error(mensaje);
@@ -152,7 +165,7 @@ export interface DatosGrupo {
 
 /** Limpia y valida un grupo nuevo. La usa la acción del servidor antes de crearlo. */
 export function validarGrupo(d: DatosGrupo): DatosGrupo {
-  const nombre = limpiar(String(d.nombre ?? ""));
+  const nombre = limpiar(d.nombre);
   exigir(nombre.length > 0, "Ponele un nombre al grupo.");
   exigir(nombre.length <= 40, "El nombre del grupo es muy largo.");
   exigir(d.tipo === "pareja" || d.tipo === "grupo", "Elegí si es en pareja o con amigos.");
@@ -215,6 +228,9 @@ export interface DatosPerfil {
   alias: string;
 }
 
+/** Las reglas del Banco Central para un alias, o los 22 números de un CVU o CBU. La base pide lo mismo. */
+const ALIAS_O_CVU = /^(?:[A-Za-z0-9.-]{6,20}|[0-9]{22})$/;
+
 /** Limpia y valida el perfil. La usan las acciones del servidor antes de guardar. */
 export function validarPerfil(d: DatosPerfil): DatosPerfil {
   const nombre = limpiar(d.nombre);
@@ -224,9 +240,26 @@ export function validarPerfil(d: DatosPerfil): DatosPerfil {
     d.ingresoCentavos === null || (Number.isSafeInteger(d.ingresoCentavos) && d.ingresoCentavos > 0),
     "El ingreso tiene que ser un monto mayor a cero.",
   );
-  const alias = limpiar(d.alias);
-  exigir(alias.length <= 60, "El alias es muy largo.");
+  const alias = limpiar(d.alias).replace(/ /g, "");
+  exigir(
+    alias === "" || ALIAS_O_CVU.test(alias),
+    "Revisá el alias: tiene de 6 a 20 letras, números, puntos o guiones. Si es un CVU o CBU, son 22 números.",
+  );
   return { nombre, ingresoCentavos: d.ingresoCentavos, alias };
+}
+
+export interface DatosArrepentimiento {
+  mail: string;
+  /** Número de pago de Mercado Pago, si lo tiene a mano. */
+  pago: string;
+}
+
+export function validarArrepentimiento(d: DatosArrepentimiento): DatosArrepentimiento {
+  const mail = limpiar(d.mail).toLowerCase();
+  exigir(mail.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail), "Escribí el mail con el que entrás a Convive.");
+  const pago = limpiar(d.pago).replace(/[ #]/g, "");
+  exigir(pago === "" || /^[0-9]{1,30}$/.test(pago), "El número de pago son solo números. Si no lo tenés, dejalo vacío.");
+  return { mail, pago };
 }
 
 /** Con Premium se ve el historial completo de gastos saldados; gratis, los últimos 10. */
@@ -355,7 +388,7 @@ const MONTO_MAXIMO = 99_999_999_999_999;
  * servidor: lo que guarda la base son estas partes, ya calculadas.
  */
 export function validarGasto(grupo: Grupo, d: DatosGasto): GastoValidado {
-  const descripcion = limpiar(String(d.descripcion ?? ""));
+  const descripcion = limpiar(d.descripcion);
   exigir(descripcion.length > 0, "Contá en qué fue el gasto.");
   exigir(descripcion.length <= 60, "La descripción es muy larga.");
   exigir(

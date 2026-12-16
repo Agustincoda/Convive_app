@@ -2,8 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { Boton, Campo, MensajeError } from "@/components/ui";
-import { codigoDeTexto, esCodigoValido, rutaDeInvitacion } from "@/lib/datos/modelo";
+import { BotonEnviar } from "@/front/boton-enviar";
+import { Campo, MensajeError } from "@/front/ui";
+import { codigoDeTexto, esCodigoValido, rutaDeInvitacion } from "@/reglas/modelo";
 
 /** Para quien tiene el código (o el link, o el mensaje entero) copiado: lo lleva a la misma invitación. */
 export function FormularioCodigo() {
@@ -33,7 +34,7 @@ export function FormularioCodigo() {
         autoFocus
       />
       <MensajeError>{error}</MensajeError>
-      <Boton type="submit">Buscar el grupo</Boton>
+      <BotonEnviar>Buscar el grupo</BotonEnviar>
     </form>
   );
 }

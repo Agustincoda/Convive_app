@@ -2,22 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
-import { intentar } from "@/components/intentar";
-import { useReinicioAlSalir } from "@/components/useReinicioAlSalir";
-import { useSesion } from "@/components/useSesion";
-import {
-  Boton,
-  BotonLink,
-  Campo,
-  Cargando,
-  Encabezado,
-  MensajeError,
-  Opciones,
-  Pantalla,
-} from "@/components/ui";
-import { crearGrupo } from "@/lib/datos/acciones";
-import { puedeCrearGrupo } from "@/lib/datos/modelo";
-import type { TipoEspacio } from "@/lib/reparto";
+import { intentar } from "@/front/intentar";
+import { useReinicioAlSalir } from "@/front/useReinicioAlSalir";
+import { useSesion } from "@/front/useSesion";
+import { BotonEnviar } from "@/front/boton-enviar";
+import { BotonLink, Campo, Cargando, Encabezado, MensajeError, Opciones, Pantalla } from "@/front/ui";
+import { crearGrupo } from "@/back/acciones/grupos";
+import { puedeCrearGrupo } from "@/reglas/modelo";
+import type { TipoEspacio } from "@/reglas/reparto";
 
 export default function NuevoGrupo() {
   const [vuelta, terminar] = useReinicioAlSalir();
@@ -94,9 +86,9 @@ function ArmarGrupo({ alCrear }: { alCrear: () => void }) {
           maxLength={40}
         />
         <MensajeError>{error}</MensajeError>
-        <Boton type="submit" disabled={creando}>
+        <BotonEnviar disabled={creando}>
           {creando ? "Creando…" : "Crear grupo"}
-        </Boton>
+        </BotonEnviar>
       </form>
     </Pantalla>
   );

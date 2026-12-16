@@ -1,7 +1,7 @@
 import { Suspense } from "react";
-import { SiHayCuentaIrAInicio } from "@/app/si-hay-cuenta";
-import { BotonGoogle } from "@/components/boton-google";
-import { Encabezado, Pantalla } from "@/components/ui";
+import { SiHayCuentaIrAInicio } from "@/front/si-hay-cuenta";
+import { BotonGoogle } from "@/front/boton-google";
+import { Encabezado, Pantalla } from "@/front/ui";
 
 /** Por qué llegó hasta acá, según ?error=. Cualquier otro valor se ignora. */
 const MOTIVOS: Record<string, string> = {

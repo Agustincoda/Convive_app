@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { configuracion, cookiesDeSesion } from "@/lib/supabase/configuracion";
+import { configuracion, cookiesDeSesion } from "@/back/supabase/configuracion";
 
 /**
  * Corre antes de cada pantalla (como un filtro de servlets en Java). Solo mantiene viva la
@@ -31,6 +31,7 @@ export async function proxy(pedido: NextRequest) {
 }
 
 export const config = {
-  // Todo menos los archivos estáticos (incluidos los que pide el celular para instalar la app).
-  matcher: ["/((?!_next/static|_next/image|\\.well-known|.*\\.(?:svg|png|jpg|jpeg|webp|ico|webmanifest)$).*)"],
+  // Todo menos los archivos estáticos (incluidos los que pide el celular para instalar la app)
+  // y los avisos de Mercado Pago, que no vienen de una persona con sesión.
+  matcher: ["/((?!_next/static|_next/image|\\.well-known|api/mercadopago|.*\\.(?:svg|png|jpg|jpeg|webp|ico|webmanifest)$).*)"],
 };

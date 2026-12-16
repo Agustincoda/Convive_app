@@ -2,23 +2,13 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
-import { CampoMonto } from "@/components/campo-monto";
-import { intentar } from "@/components/intentar";
-import { useReinicioAlSalir } from "@/components/useReinicioAlSalir";
-import { useSesion } from "@/components/useSesion";
-import {
-  Boton,
-  BotonLink,
-  Campo,
-  Cargando,
-  Encabezado,
-  MensajeError,
-  Opciones,
-  Pantalla,
-  Tarjeta,
-  textoDeError,
-} from "@/components/ui";
-import { cargarGasto } from "@/lib/datos/acciones";
+import { CampoMonto } from "@/front/campo-monto";
+import { intentar } from "@/front/intentar";
+import { useReinicioAlSalir } from "@/front/useReinicioAlSalir";
+import { useSesion } from "@/front/useSesion";
+import { BotonEnviar } from "@/front/boton-enviar";
+import { BotonLink, Campo, Cargando, Encabezado, MensajeError, Opciones, Pantalla, Tarjeta, textoDeError } from "@/front/ui";
+import { cargarGasto } from "@/back/acciones/gastos";
 import {
   CATEGORIAS,
   calcularPartes,
@@ -29,8 +19,8 @@ import {
   sumaDePorcentajes,
   type Grupo,
   type TipoReparto,
-} from "@/lib/datos/modelo";
-import { formatearPesos, parsearMonto } from "@/lib/reparto";
+} from "@/reglas/modelo";
+import { formatearPesos, parsearMonto } from "@/reglas/reparto";
 
 export function FormularioGasto() {
   const { id } = useParams<{ id: string }>();
@@ -206,9 +196,9 @@ function Formulario({ grupo, yo, alGuardar }: { grupo: Grupo; yo: string; alGuar
         {!partes && motivoSinVista && modo !== "manual" && <MensajeError>{motivoSinVista}</MensajeError>}
 
         <MensajeError>{error}</MensajeError>
-        <Boton type="submit" disabled={guardando}>
+        <BotonEnviar disabled={guardando}>
           {guardando ? "Guardando…" : "Guardar gasto"}
-        </Boton>
+        </BotonEnviar>
       </form>
     </Pantalla>
   );
