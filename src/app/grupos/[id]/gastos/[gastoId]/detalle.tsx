@@ -21,6 +21,7 @@ import { avisarPago, borrarGasto, confirmarPago, rechazarPago } from "@/back/acc
 import {
   TEXTO_REPARTO,
   estadoDeParte,
+  formatearFecha,
   miIdEn,
   nombreEn,
   partesAPasar,
@@ -65,7 +66,7 @@ function Detalle({ estado, gasto, grupo, yo }: { estado: Estado; gasto: GastoGua
   const [guardando, empezar] = useTransition();
   const nombre = (id: string) => (id === yo ? "Vos" : nombreEn(grupo, id));
   const pagador = grupo.integrantes.find((i) => i.id === gasto.pagadoPor);
-  const fecha = new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "long" }).format(new Date(gasto.fecha));
+  const fecha = formatearFecha(gasto.fecha, "long");
   const aPasar = partesAPasar(gasto);
   const yoPague = gasto.pagadoPor === yo;
   const miParte = gasto.partes[yo] ?? 0;

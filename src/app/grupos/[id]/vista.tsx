@@ -13,6 +13,7 @@ import { Boton, BotonLink, Cargando, Encabezado, MensajeError, MontoGrande, Pant
 import { type Resultado } from "@/back/acciones/comun";
 import { borrarGrupo, salirDeGrupo } from "@/back/acciones/grupos";
 import {
+  formatearFecha,
   gastosDe,
   miIdEn,
   puedeSalir,
@@ -336,7 +337,7 @@ function ItemGasto({
   /** El gasto ya se pagó completo: se muestra apagado y con el monto tachado. */
   saldado?: boolean;
 }) {
-  const fecha = new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "short" }).format(new Date(gasto.fecha));
+  const fecha = formatearFecha(gasto.fecha, "short");
   const quienPago = gasto.pagadoPor === yo ? "Pagaste vos" : `Pagó ${nombres[gasto.pagadoPor] ?? "alguien"}`;
   const situacion: SituacionGasto = saldado ? { tipo: "saldado" } : situacionPara(estado, gasto, yo);
 

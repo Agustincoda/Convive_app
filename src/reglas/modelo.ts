@@ -424,6 +424,18 @@ export function gastosDe(estado: Estado, grupoId: string): GastoGuardado[] {
     .sort((a, b) => b.fecha.localeCompare(a.fecha));
 }
 
+/**
+ * El día de un gasto: «29 dic» o «29 de diciembre». Siempre con la hora de Argentina: el servidor
+ * está en UTC, y ahí un gasto de las diez de la noche ya es del día siguiente.
+ */
+export function formatearFecha(fecha: string, mes: "short" | "long"): string {
+  return new Intl.DateTimeFormat("es-AR", {
+    day: "numeric",
+    month: mes,
+    timeZone: "America/Argentina/Buenos_Aires",
+  }).format(new Date(fecha));
+}
+
 export type EstadoParte = "pendiente" | EstadoPago;
 
 /**

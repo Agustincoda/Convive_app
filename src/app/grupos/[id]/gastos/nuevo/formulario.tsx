@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { useState, useTransition, type FormEvent } from "react";
+import { useRef, useState, useTransition, type FormEvent } from "react";
 import { CampoMonto } from "@/front/campo-monto";
 import { anotarGastoCargado } from "@/front/gasto-cargado";
 import { intentar } from "@/front/intentar";
@@ -64,6 +64,9 @@ function Formulario({ grupo, yo, alGuardar }: { grupo: Grupo; yo: string; alGuar
   });
   const [error, setError] = useState("");
   const [guardando, empezar] = useTransition();
+  // El botón recién se apaga cuando React redibuja: esto frena un segundo toque en el mismo instante,
+  // que cargaría el gasto dos veces.
+  const enviando = useRef(false);
 
   const montoCentavos = monto.trim() ? parsearMonto(monto) : null;
   // Solo los de hoy: el grupo puede cambiar con el formulario abierto.
@@ -88,6 +91,8 @@ function Formulario({ grupo, yo, alGuardar }: { grupo: Grupo; yo: string; alGuar
     if (!monto.trim() || montoCentavos === null) {
       return setError("Escribí el monto, por ejemplo 150.000.");
     }
+    if (enviando.current) return;
+    enviando.current = true;
     // Las partes las vuelve a calcular el servidor: acá solo se manda lo que se eligió.
     empezar(async () => {
       const r = await intentar(() =>
@@ -101,7 +106,10 @@ function Formulario({ grupo, yo, alGuardar }: { grupo: Grupo; yo: string; alGuar
           partesVistas: partes ?? undefined,
         }),
       );
-      if (!r.ok) return setError(r.error);
+      if (!r.ok) {
+        enviando.current = false;
+        return setError(r.error);
+      }
       alGuardar();
       anotarGastoCargado({ grupoId: grupo.id, descripcion: descripcion.trim() });
       router.push(`/grupos/${grupo.id}`);

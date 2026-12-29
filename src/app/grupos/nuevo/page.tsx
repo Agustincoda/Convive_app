@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type FormEvent } from "react";
+import { useRef, useState, useTransition, type FormEvent } from "react";
 import { intentar } from "@/front/intentar";
 import { useReinicioAlSalir } from "@/front/useReinicioAlSalir";
 import { useSesion } from "@/front/useSesion";
@@ -24,6 +24,7 @@ function ArmarGrupo({ alCrear }: { alCrear: () => void }) {
   const [error, setError] = useState("");
   const [creado, setCreado] = useState(false);
   const [creando, empezar] = useTransition();
+  const enviando = useRef(false); // frena un segundo toque antes de que se apague el botón
 
   // Mientras navegamos al grupo recién creado, no mostramos «Ya tenés tu grupo».
   if (!sesion || creado) return <Cargando />;
@@ -49,11 +50,16 @@ function ArmarGrupo({ alCrear }: { alCrear: () => void }) {
   function crear(e: FormEvent) {
     e.preventDefault();
     if (!nombre.trim()) return setError("Ponele un nombre al grupo.");
+    if (enviando.current) return;
+    enviando.current = true;
     setError("");
     empezar(async () => {
       // La base lo crea y vuelve a revisar el límite del plan: la pantalla solo lo anticipa.
       const r = await intentar(() => crearGrupo({ nombre, tipo }));
-      if (!r.ok) return setError(r.error);
+      if (!r.ok) {
+        enviando.current = false;
+        return setError(r.error);
+      }
       setCreado(true);
       alCrear();
       router.replace(`/grupos/${r.grupoId}`);

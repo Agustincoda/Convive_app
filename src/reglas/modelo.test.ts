@@ -7,6 +7,7 @@ import {
   esRutaDeInvitacion,
   estadoDeParte,
   faltaParaProporcional,
+  formatearFecha,
   gastoSaldado,
   gastosDe,
   limpiarCodigo,
@@ -433,4 +434,9 @@ test("guía: grupo, invitar y primer gasto", () => {
   const conJuli = conGrupo(sinNada, "pareja", [["Juli", null]]).estado;
   assert.equal(pasosDeLaGuia(conJuli).invito, true);
   assert.equal(pasosDeLaGuia(conPerfil(conJuli, { tutorialVisto: true })).gasto, true);
+});
+
+test("la fecha de un gasto es la de Argentina, aunque en el servidor ya sea otro día", () => {
+  assert.equal(formatearFecha("2026-12-29T01:30:00Z", "short"), "28 dic");
+  assert.equal(formatearFecha("2026-12-29T03:00:00Z", "long"), "29 de diciembre");
 });
