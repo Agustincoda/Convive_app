@@ -52,6 +52,7 @@ Cuando una pantalla necesita datos del servidor, `page.tsx` los lee y `vista.tsx
 - `boton-enviar.tsx`: el botón de todos los formularios. Espera a que la pantalla esté lista.
 - `intentar.ts`: llama a una acción y, si se corta la conexión, devuelve un mensaje.
 - `proveedor-sesion.tsx`, `useSesion.ts`: reparten los datos de la cuenta entre las pantallas.
+- `tema.ts`, `interruptor-tema.tsx`: modo claro y oscuro. Los colores de los dos están en `src/app/globals.css`.
 - `legales.tsx`: formato de las páginas legales y sus links.
 
 ### `src/back/`

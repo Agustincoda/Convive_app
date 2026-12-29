@@ -7,7 +7,7 @@ La idea de base: **a lo que llega del navegador no se le cree**. Cualquiera pued
 | Riesgo | Qué lo evita | Dónde |
 |---|---|---|
 | Inyección SQL | Los datos viajan como parámetros y nunca se arman consultas pegando texto | `supabase/migrations/` |
-| Código malicioso en un nombre (XSS) | React muestra los textos como texto. No se usa `dangerouslySetInnerHTML` | `src/app/`, `src/front/` |
+| Código malicioso en un nombre (XSS) | React muestra los textos como texto. `dangerouslySetInnerHTML` se usa una sola vez, con un texto fijo (`src/front/interruptor-tema.tsx`) | `src/app/`, `src/front/` |
 | Ver datos de otro grupo | Permisos por fila (RLS) en la base | `supabase/migrations/` |
 | Ver el ingreso de otra persona | La base entrega el porcentaje, no el ingreso | `integrantes_de_mis_grupos` |
 | Activar Premium sin pagar | Lo activa solo el servidor, con firma, consulta a Mercado Pago y monto correctos | `src/back/premium/avisos.ts` |

@@ -70,7 +70,8 @@ export default function Privacidad() {
       <Seccion titulo="5. Cookies">
         <p>
           Usamos solo las necesarias para mantener tu sesión abierta y para volver a una invitación después de entrar.
-          Como no hay cookies de publicidad ni de estadísticas, no te pedimos elegir.
+          Como no hay cookies de publicidad ni de estadísticas, no te pedimos elegir. Si cambiás entre modo claro y
+          oscuro, eso queda guardado solo en tu dispositivo.
         </p>
       </Seccion>
 

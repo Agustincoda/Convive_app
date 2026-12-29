@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Nunito } from "next/font/google";
 import { Suspense } from "react";
+import { GuionDelTema, InterruptorTema } from "@/front/interruptor-tema";
 import { BorrarDatosViejos, MantenerAlDia, ProveedorSesion } from "@/front/proveedor-sesion";
 import { Cargando } from "@/front/ui";
 import { leerSesion } from "@/back/lecturas/sesion";
@@ -33,8 +34,17 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es-AR" className={`${fraunces.variable} ${nunito.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">
+    // suppressHydrationWarning: el tema lo pone un script antes que React y no hay que pisarlo.
+    <html
+      lang="es-AR"
+      className={`${fraunces.variable} ${nunito.variable} h-full antialiased`}
+      suppressHydrationWarning
+    >
+      <head>
+        <GuionDelTema />
+      </head>
+      <body className="relative min-h-full flex flex-col">
+        <InterruptorTema />
         {/* Sin await: la pantalla no espera a la base. Quien necesita la sesión muestra «Cargando». */}
         <ProveedorSesion sesion={leerSesion()}>
           <Suspense fallback={null}>

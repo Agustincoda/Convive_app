@@ -1,10 +1,20 @@
 @import "tailwindcss";
 
+/* Para lo que no se resuelve con los colores de abajo: `oscuro:hidden` vale solo en modo oscuro. */
+@custom-variant oscuro (&:where([data-tema="oscuro"], [data-tema="oscuro"] *));
+
 /*
  * Identidad visual de Convive: «Romántica, pero prolija».
  * Paleta frambuesa, vino y durazno sobre rubor. El texto es tinta vino, nunca negro.
+ *
+ * Hay dos modos y los dos definen los mismos colores. Las pantallas usan solo estos nombres
+ * (bg-superficie, text-tinta…), así que cualquier pantalla nueva anda en los dos sin hacer nada.
+ * Cuál se usa lo dice data-tema en <html>, que pone src/front/tema.ts.
  */
+
+/* Modo claro. */
 :root {
+  color-scheme: light; /* barras de desplazamiento y campos del navegador */
   --frambuesa: #b8325a; /* botones y acciones */
   --vino: #5a1f35; /* bloque de saldo */
   --durazno: #e0795e; /* detalles */
@@ -18,19 +28,18 @@
 }
 
 /* Modo oscuro: base casi negra con tono vino y rosa más luminoso. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --frambuesa: #f0809f;
-    --vino: #3b1a27;
-    --durazno: #f2a98a;
-    --rubor: #1a0f13;
-    --tinta: #fbf0f2;
-    --superficie: #26141b;
-    --tinta-suave: #c9a8b2;
-    --borde: #3b1a27;
-    --sobre-vino: #fbf0f2;
-    --sobre-frambuesa: #1a0f13;
-  }
+:root[data-tema="oscuro"] {
+  color-scheme: dark;
+  --frambuesa: #f0809f;
+  --vino: #3b1a27;
+  --durazno: #f2a98a;
+  --rubor: #1a0f13;
+  --tinta: #fbf0f2;
+  --superficie: #26141b;
+  --tinta-suave: #c9a8b2;
+  --borde: #573341; /* más claro que la tarjeta: si no, los campos no se distinguen */
+  --sobre-vino: #fbf0f2;
+  --sobre-frambuesa: #1a0f13;
 }
 
 @theme inline {

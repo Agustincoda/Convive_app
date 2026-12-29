@@ -6,7 +6,8 @@ export function Pantalla({ children, centrada = false }: { children: ReactNode; 
   return (
     <main
       className={`mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-5 pt-6 pb-12 ${
-        centrada ? "justify-center" : ""
+        // Lo primero de la pantalla no se mete abajo del botón de modo claro u oscuro.
+        centrada ? "justify-center" : "[&>header:first-child>:first-child]:pr-16 sm:[&>header:first-child>:first-child]:pr-0"
       }`}
     >
       {children}
@@ -98,7 +99,7 @@ export function Campo({
       </label>
       <input
         id={id}
-        className="rounded-2xl border border-borde bg-superficie px-4 py-3.5 text-tinta outline-none placeholder:text-tinta-suave/60 focus:border-frambuesa"
+        className="rounded-2xl border border-borde bg-superficie px-4 py-3.5 text-tinta outline-none placeholder:text-tinta-suave/80 focus:border-frambuesa"
         {...props}
       />
       {ayuda && <p className="text-sm text-tinta-suave">{ayuda}</p>}

@@ -62,7 +62,7 @@ export function CampoMonto({
           autoComplete="off"
           placeholder={placeholder}
           autoFocus={autoFocus}
-          className="w-full bg-transparent py-3.5 text-tinta outline-none placeholder:text-tinta-suave/60"
+          className="w-full bg-transparent py-3.5 text-tinta outline-none placeholder:text-tinta-suave/80"
           value={valor}
           onChange={(e) => {
             const crudo = e.target.value;

@@ -4,13 +4,14 @@ import Link from "next/link";
 import { useEstado } from "@/front/useSesion";
 
 /**
- * Barra de arriba: volver (opcional) a la izquierda y el perfil a la derecha.
+ * Barra de arriba: volver (opcional) a la izquierda y el perfil a la derecha. En el celular deja
+ * lugar para el botón de modo claro u oscuro, que está en todas las pantallas (ver layout.tsx).
  * La campanita de avisos vuelve cuando lleguen las notificaciones; mientras, los pagos para
  * confirmar se ven en el inicio y en cada gasto.
  */
 export function BarraSuperior({ volverA, textoVolver = "Volver" }: { volverA?: string; textoVolver?: string }) {
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex items-center justify-between pr-16 sm:pr-0">
       {volverA ? (
         <Link href={volverA} className="-ml-1 px-1 py-1 font-semibold text-frambuesa">
           ‹ {textoVolver}
