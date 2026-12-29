@@ -3,6 +3,7 @@
 import { useParams, useRouter } from "next/navigation";
 import { useLayoutEffect, useState, useTransition } from "react";
 import { BarraSuperior } from "@/front/barra";
+import { Confirmar, type Pregunta } from "@/front/confirmar";
 import { intentar } from "@/front/intentar";
 import { useSesion } from "@/front/useSesion";
 import {
@@ -59,6 +60,7 @@ function Detalle({ estado, gasto, grupo, yo }: { estado: Estado; gasto: GastoGua
   const [error, setError] = useState("");
   // Next recuerda la pantalla al salir: el mensaje no tiene que estar ahí si vuelve.
   useLayoutEffect(() => () => setError(""), []);
+  const [pregunta, setPregunta] = useState<Pregunta | null>(null);
   // Mientras el servidor guarda, los botones se apagan (para no mandar dos veces lo mismo).
   const [guardando, empezar] = useTransition();
   const nombre = (id: string) => (id === yo ? "Vos" : nombreEn(grupo, id));
@@ -78,11 +80,26 @@ function Detalle({ estado, gasto, grupo, yo }: { estado: Estado; gasto: GastoGua
   }
 
   function borrar() {
-    if (!window.confirm(`¿Borrar «${gasto.descripcion}» para todo el grupo? No se puede deshacer.`)) return;
-    hacer(
-      () => borrarGasto(gasto.id),
-      () => router.replace(`/grupos/${gasto.grupoId}`),
-    );
+    setPregunta({
+      titulo: `¿Borrar «${gasto.descripcion}»?`,
+      texto: "Se borra para todo el grupo y no se puede deshacer.",
+      aceptar: "Borrar",
+      alAceptar: () =>
+        hacer(
+          () => borrarGasto(gasto.id),
+          () => router.replace(`/grupos/${gasto.grupoId}`),
+        ),
+    });
+  }
+
+  /** «Ya me pagó», sin que la otra persona haya avisado. Se pregunta porque no tiene vuelta atrás. */
+  function yaMePago(de: string, montoCentavos: number) {
+    setPregunta({
+      titulo: `¿${nombre(de)} ya te pasó ${formatearPesos(montoCentavos)}?`,
+      texto: "Su parte queda saldada y no se puede deshacer.",
+      aceptar: "Sí, me pagó",
+      alAceptar: () => hacer(() => confirmarPago(gasto.id, de)),
+    });
   }
 
   return (
@@ -107,6 +124,7 @@ function Detalle({ estado, gasto, grupo, yo }: { estado: Estado; gasto: GastoGua
       {/* Si pagó otra persona y tengo parte: cómo le paso la plata. */}
       {!yoPague && miParte > 0 && (
         <MiParte
+          gasto={gasto}
           estadoParte={estadoDeParte(estado, gasto.id, yo)}
           monto={miParte}
           pagador={pagador ?? { nombre: nombreEn(grupo, gasto.pagadoPor), alias: "" }}
@@ -154,7 +172,7 @@ function Detalle({ estado, gasto, grupo, yo }: { estado: Estado; gasto: GastoGua
                       variante="secundario"
                       className="py-3!"
                       disabled={guardando}
-                      onClick={() => hacer(() => confirmarPago(gasto.id, p.de))}
+                      onClick={() => yaMePago(p.de, p.montoCentavos)}
                     >
                       Ya me pagó
                     </Boton>
@@ -176,6 +194,8 @@ function Detalle({ estado, gasto, grupo, yo }: { estado: Estado; gasto: GastoGua
             Este gasto ya tiene pagos, así que no se puede borrar.
           </p>
         ))}
+
+      <Confirmar pregunta={pregunta} alCerrar={() => setPregunta(null)} />
     </Pantalla>
   );
 }
@@ -204,12 +224,14 @@ function EtiquetaEstado({
 }
 
 function MiParte({
+  gasto,
   estadoParte,
   monto,
   pagador,
   guardando,
   alAvisar,
 }: {
+  gasto: GastoGuardado;
   estadoParte: EstadoParte;
   monto: number;
   pagador: Pick<Integrante, "nombre" | "alias">;
@@ -228,7 +250,10 @@ function MiParte({
     return (
       <Tarjeta className="flex flex-col gap-3">
         <p className="font-semibold">Le avisaste a {pagador.nombre} que le pagaste.</p>
-        <p className="text-sm text-tinta-suave">Cuando confirme que le llegó, este gasto queda saldado.</p>
+        <p className="text-sm text-tinta-suave">Cuando confirme que le llegó, tu parte queda saldada.</p>
+        <Boton variante="secundario" onClick={() => avisarPorWhatsApp(gasto, monto, pagador.nombre)}>
+          Avisarle por WhatsApp
+        </Boton>
       </Tarjeta>
     );
   }
@@ -253,6 +278,16 @@ function MiParte({
       </Boton>
     </Tarjeta>
   );
+}
+
+/**
+ * Abre WhatsApp con el mensaje escrito. A quién se lo manda lo elige la persona ahí: Convive no
+ * guarda teléfonos. El link lleva directo al gasto, donde está «Sí, me llegó».
+ */
+function avisarPorWhatsApp(gasto: GastoGuardado, monto: number, nombre: string) {
+  const link = `${window.location.origin}/grupos/${gasto.grupoId}/gastos/${gasto.id}`;
+  const texto = `¡Hola, ${nombre}! Te pasé ${formatearPesos(monto)} por «${gasto.descripcion}». Cuando veas que te llegó, confirmalo en Convive: ${link}`;
+  window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, "_blank", "noopener,noreferrer");
 }
 
 /**

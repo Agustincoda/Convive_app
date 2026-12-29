@@ -50,6 +50,8 @@ Cuando una pantalla necesita datos del servidor, `page.tsx` los lee y `vista.tsx
 
 - `ui.tsx`: botones, campos, tarjetas y demás piezas básicas.
 - `boton-enviar.tsx`: el botón de todos los formularios. Espera a que la pantalla esté lista.
+- `confirmar.tsx`: el cartel que pregunta antes de algo que no se puede deshacer.
+- `gasto-cargado.tsx`: el aviso «Listo, cargamos…» que aparece en el grupo después de guardar.
 - `intentar.ts`: llama a una acción y, si se corta la conexión, devuelve un mensaje.
 - `proveedor-sesion.tsx`, `useSesion.ts`: reparten los datos de la cuenta entre las pantallas.
 - `tema.ts`, `interruptor-tema.tsx`: modo claro y oscuro. Los colores de los dos están en `src/app/globals.css`.

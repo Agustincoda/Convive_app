@@ -15,6 +15,7 @@ import {
   nombreEn,
   pagosConfirmados,
   pagosPorConfirmar,
+  partesPorPasar,
   pasosDeLaGuia,
   puedeCrearGrupo,
   puedeSalir,
@@ -350,6 +351,21 @@ test("cómo ve un gasto quien tiene que pasar, y quien está afuera", () => {
   // Alguien que se sumó después no tiene parte en este gasto.
   assert.deepEqual(situacionPara(e0, gasto, "nueva"), { tipo: "entre_otros" });
   assert.equal(nombreEn(grupo, ana), "Ana");
+});
+
+test("lo que me toca pasar: por gasto, primero lo más viejo, y se va al avisar", () => {
+  const { estado: e0, grupo, gasto, ana } = asado();
+  assert.deepEqual(partesPorPasar(e0), []); // a quien pagó no le toca pasar nada
+
+  const { estado: e1, gasto: hielo } = conGasto(e0, grupo, { ...gastoBase, descripcion: "Hielo", montoCentavos: 300_00 });
+  const comoAna: Estado = conPerfil({ ...e1, gastos: [hielo, gasto] }, { id: ana });
+  assert.deepEqual(
+    partesPorPasar(comoAna).map((p) => [p.gasto.id, p.montoCentavos]),
+    [[gasto.id, 50_000_00], [hielo.id, 100_00]],
+  );
+  // Con «Ya te pagué» deja de figurar, aunque falte que confirmen.
+  assert.deepEqual(partesPorPasar(conPago(comoAna, gasto, ana, "avisado")).map((p) => p.gasto.id), [hielo.id]);
+  assert.deepEqual(partesPorPasar({ ...comoAna, usuario: null }), []);
 });
 
 test("borrar un gasto: solo quien lo cargó y mientras no haya pagos", () => {

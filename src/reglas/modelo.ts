@@ -556,6 +556,21 @@ export function pagosPorConfirmar(estado: Estado): PagoDeParte[] {
     .sort((a, b) => (b.avisadoEn ?? "").localeCompare(a.avisadoEn ?? ""));
 }
 
+/**
+ * Lo que me toca pasar y todavía no avisé, de todos mis grupos: primero lo más viejo. Es por gasto
+ * y no por saldo, porque se salda gasto por gasto.
+ */
+export function partesPorPasar(estado: Estado): { gasto: GastoGuardado; montoCentavos: number }[] {
+  const yo = estado.usuario?.id;
+  if (!yo) return [];
+  return estado.gastos
+    .flatMap((gasto) => {
+      const s = situacionPara(estado, gasto, yo);
+      return s.tipo === "tengo_que_pasar" && !s.avisado ? [{ gasto, montoCentavos: s.montoCentavos }] : [];
+    })
+    .sort((a, b) => a.gasto.fecha.localeCompare(b.gasto.fecha));
+}
+
 // ---------------------------------------------------------------------------
 // Primeros pasos
 // ---------------------------------------------------------------------------

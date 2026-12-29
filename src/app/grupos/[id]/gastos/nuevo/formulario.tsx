@@ -3,6 +3,7 @@
 import { useParams, useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 import { CampoMonto } from "@/front/campo-monto";
+import { anotarGastoCargado } from "@/front/gasto-cargado";
 import { intentar } from "@/front/intentar";
 import { useReinicioAlSalir } from "@/front/useReinicioAlSalir";
 import { useSesion } from "@/front/useSesion";
@@ -102,6 +103,7 @@ function Formulario({ grupo, yo, alGuardar }: { grupo: Grupo; yo: string; alGuar
       );
       if (!r.ok) return setError(r.error);
       alGuardar();
+      anotarGastoCargado({ grupoId: grupo.id, descripcion: descripcion.trim() });
       router.push(`/grupos/${grupo.id}`);
     });
   }

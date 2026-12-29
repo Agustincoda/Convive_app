@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { BarraSuperior } from "@/front/barra";
+import { Confirmar, type Pregunta } from "@/front/confirmar";
+import { AvisoGastoCargado } from "@/front/gasto-cargado";
 import { GuiaPrimerosPasos, marcarQueCompartio } from "@/front/guia";
 import { intentar } from "@/front/intentar";
 import { useSesion } from "@/front/useSesion";
@@ -62,6 +64,8 @@ export function VistaGrupo() {
         titulo={grupo.nombre}
         bajada={grupo.tipo === "pareja" ? "En pareja" : `Grupo de ${integrantes.length}`}
       />
+
+      <AvisoGastoCargado grupoId={grupo.id} />
 
       <BloqueSaldo
         estado={estado}
@@ -184,9 +188,13 @@ function Integrantes({ grupo, yo }: { grupo: Grupo; yo: string }) {
   );
 }
 
-/** Se suma gente compartiendo el link (o el código) del grupo. */
+/**
+ * Se suma gente compartiendo el link (o el código) del grupo. Si ya son dos o más queda plegado,
+ * para que los gastos estén más a mano.
+ */
 function Invitar({ grupo }: { grupo: Grupo }) {
   const [aviso, setAviso] = useState("");
+  const [abierto, setAbierto] = useState(false);
   const soloYo = grupo.integrantes.length === 1;
   const aQuienes = grupo.tipo === "pareja" ? "a tu pareja, mandale" : "a los demás, mandales";
 
@@ -215,6 +223,14 @@ function Invitar({ grupo }: { grupo: Grupo }) {
     await copiar(url, "Copiamos el link. Pegalo en el chat.");
   }
 
+  if (!soloYo && !abierto) {
+    return (
+      <Boton variante="suave" aria-expanded={false} onClick={() => setAbierto(true)} className="self-start px-0!">
+        + Sumar a alguien más
+      </Boton>
+    );
+  }
+
   return (
     <div id="invitar" className="flex scroll-mt-4 flex-col gap-3 border-t border-borde pt-4">
       <p className="text-sm text-tinta-suave">
@@ -237,6 +253,19 @@ function Invitar({ grupo }: { grupo: Grupo }) {
       <p className="text-sm text-tinta-suave">
         Quien se une ve los gastos del grupo. Mandáselo solo a quienes comparten los gastos con vos.
       </p>
+      {!soloYo && (
+        <Boton
+          variante="suave"
+          aria-expanded={true}
+          onClick={() => {
+            setAbierto(false);
+            setAviso("");
+          }}
+          className="self-start px-0!"
+        >
+          Listo, cerrar
+        </Boton>
+      )}
     </div>
   );
 }
@@ -370,13 +399,13 @@ function ItemGasto({
 function SalirOBorrar({ estado, grupo }: { estado: Estado; grupo: Grupo }) {
   const router = useRouter();
   const [error, setError] = useState("");
+  const [pregunta, setPregunta] = useState<Pregunta | null>(null);
   const [guardando, empezar] = useTransition();
   const anfitrion = soyAnfitrion(estado, grupo);
   const soloYo = grupo.integrantes.length === 1;
   const libre = puedeSalir(estado, grupo);
 
-  function hacer(pregunta: string, accion: () => Promise<Resultado>) {
-    if (!window.confirm(pregunta)) return;
+  function hacer(accion: () => Promise<Resultado>) {
     empezar(async () => {
       const r = await intentar(accion);
       if (r.ok) router.replace("/inicio");
@@ -385,19 +414,21 @@ function SalirOBorrar({ estado, grupo }: { estado: Estado; grupo: Grupo }) {
   }
 
   const salir = () =>
-    hacer(
-      anfitrion
-        ? `¿Salir de «${grupo.nombre}»? Lo pasa a administrar quien está hace más tiempo.`
-        : `¿Salir de «${grupo.nombre}»? Para volver, te tienen que mandar el código de nuevo.`,
-      () => salirDeGrupo(grupo.id),
-    );
+    setPregunta({
+      titulo: `¿Salir de «${grupo.nombre}»?`,
+      texto: anfitrion
+        ? "Lo pasa a administrar quien está hace más tiempo."
+        : "Para volver, te tienen que mandar el código de nuevo.",
+      aceptar: "Salir",
+      alAceptar: () => hacer(() => salirDeGrupo(grupo.id)),
+    });
   const borrar = () =>
-    hacer(
-      soloYo
-        ? `¿Borrar «${grupo.nombre}» con todos sus gastos? No se puede deshacer.`
-        : `¿Borrar «${grupo.nombre}» para todos? Se borran también todos sus gastos y no se puede deshacer.`,
-      () => borrarGrupo(grupo.id),
-    );
+    setPregunta({
+      titulo: soloYo ? `¿Borrar «${grupo.nombre}»?` : `¿Borrar «${grupo.nombre}» para todos?`,
+      texto: "Se borran también todos sus gastos y no se puede deshacer.",
+      aceptar: "Borrar",
+      alAceptar: () => hacer(() => borrarGrupo(grupo.id)),
+    });
 
   return (
     <section className="mt-4 flex flex-col items-center gap-2 border-t border-borde pt-6">
@@ -417,6 +448,7 @@ function SalirOBorrar({ estado, grupo }: { estado: Estado; grupo: Grupo }) {
           Borrar el grupo
         </Boton>
       )}
+      <Confirmar pregunta={pregunta} alCerrar={() => setPregunta(null)} />
     </section>
   );
 }

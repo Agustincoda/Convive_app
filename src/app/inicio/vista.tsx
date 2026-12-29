@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { BarraSuperior } from "@/front/barra";
 import { GuiaPrimerosPasos } from "@/front/guia";
-import { BotonLink, Cargando, Encabezado, Pantalla, Tarjeta } from "@/front/ui";
+import { Boton, BotonLink, Cargando, Encabezado, Pantalla, Tarjeta } from "@/front/ui";
 import { useSesion } from "@/front/useSesion";
 import {
   LIMITE_GRUPOS,
@@ -13,6 +13,7 @@ import {
   nombreEn,
   pagosConfirmados,
   pagosPorConfirmar,
+  partesPorPasar,
   puedeCrearGrupo,
   type Estado,
   type Grupo,
@@ -43,6 +44,8 @@ export function MisGrupos({ pie }: { pie: ReactNode }) {
       <GuiaPrimerosPasos estado={estado} />
 
       <PorConfirmar estado={estado} />
+
+      <TeTocaPasar estado={estado} />
 
       {grupos.length > 0 && (
         <ul className="flex flex-col gap-3">
@@ -149,6 +152,50 @@ function PorConfirmar({ estado }: { estado: Estado }) {
           );
         })}
       </ul>
+    </Tarjeta>
+  );
+}
+
+/** Cuántas partes se muestran de entrada, para que los grupos no queden muy abajo. */
+const PARTES_A_MOSTRAR = 3;
+
+/** Lo que me toca pasar en todos mis grupos. Cada una lleva a su gasto, donde están el alias y «Ya te pagué». */
+function TeTocaPasar({ estado }: { estado: Estado }) {
+  const [verTodas, setVerTodas] = useState(false);
+  const partes = partesPorPasar(estado);
+  if (partes.length === 0) return null;
+  const visibles = verTodas ? partes : partes.slice(0, PARTES_A_MOSTRAR);
+  const faltan = partes.length - visibles.length;
+  return (
+    <Tarjeta className="flex flex-col gap-3">
+      <h2 className="font-titulo text-xl font-semibold">Te toca pasar</h2>
+      <ul className="flex flex-col divide-y divide-borde">
+        {visibles.map(({ gasto, montoCentavos }) => {
+          const grupo = estado.grupos.find((g) => g.id === gasto.grupoId);
+          if (!grupo) return null;
+          return (
+            <li key={gasto.id}>
+              <Link href={`/grupos/${gasto.grupoId}/gastos/${gasto.id}`} className="flex items-center justify-between gap-3 py-3">
+                <span className="min-w-0">
+                  <span className="block font-semibold">
+                    <span className="whitespace-nowrap">{formatearPesos(montoCentavos)}</span> a{" "}
+                    {nombreEn(grupo, gasto.pagadoPor)}
+                  </span>
+                  <span className="block truncate text-sm text-tinta-suave">
+                    {gasto.descripcion} · {grupo.nombre}
+                  </span>
+                </span>
+                <span className="shrink-0 font-semibold text-frambuesa">Pasar ›</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      {faltan > 0 && (
+        <Boton variante="suave" onClick={() => setVerTodas(true)} className="self-start px-0!">
+          Ver {faltan} más
+        </Boton>
+      )}
     </Tarjeta>
   );
 }
