@@ -47,7 +47,7 @@ async function verGrupo(p: Persona, id: string): Promise<Grupo> {
   const { data, error } = await p.base.rpc("integrantes_de_mis_grupos");
   assert.equal(error, null);
   return {
-    id, nombre: "Casa", tipo: "pareja", codigo: "", anfitrion: null, creadoEn: "", seFueron: [], saldadosOcultos: 0,
+    id, nombre: "Casa", tipo: "pareja", codigo: "", anfitrion: null, creadoPor: null, creadoEn: "", seFueron: [], saldadosOcultos: 0,
     integrantes: data!
       .filter((i) => i.grupo_id === id && i.activo)
       .map((i) => ({

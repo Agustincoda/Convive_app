@@ -15,6 +15,7 @@ import {
   pagosPorConfirmar,
   partesPorPasar,
   puedeCrearGrupo,
+  situacionEnCero,
   type Estado,
   type Grupo,
 } from "@/reglas/modelo";
@@ -99,7 +100,7 @@ function TarjetaGrupo({ estado, grupo }: { estado: Estado; grupo: Grupo }) {
   if (gastos.length === 0) saldo = "Todavía sin gastos";
   else if (total > 0) saldo = `Te tienen que pasar ${formatearPesos(total)}`;
   else if (total < 0) saldo = `Tenés que pasar ${formatearPesos(-total)}`;
-  else saldo = "Están a mano";
+  else saldo = yo ? situacionEnCero(estado, grupo.id, yo).texto : "Están a mano";
 
   return (
     <li>

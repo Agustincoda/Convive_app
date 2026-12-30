@@ -73,19 +73,25 @@ isOneToOne: false
                   ]
                 },"grupos": {
                   Row: {
-                    "anfitrion": string | null,"codigo": string,"creado_en": string,"id": string,"nombre": string,"tipo": Database["public"]['Enums']["tipo_grupo"]
+                    "anfitrion": string | null,"codigo": string,"creado_en": string,"creado_por": string | null,"id": string,"nombre": string,"tipo": Database["public"]['Enums']["tipo_grupo"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "anfitrion"?: string | null,"codigo": string,"creado_en"?: string,"id"?: string,"nombre": string,"tipo": Database["public"]['Enums']["tipo_grupo"]
+                    "anfitrion"?: string | null,"codigo": string,"creado_en"?: string,"creado_por"?: string | null,"id"?: string,"nombre": string,"tipo": Database["public"]['Enums']["tipo_grupo"]
                   }
                   Update: {
-                    "anfitrion"?: string | null,"codigo"?: string,"creado_en"?: string,"id"?: string,"nombre"?: string,"tipo"?: Database["public"]['Enums']["tipo_grupo"]
+                    "anfitrion"?: string | null,"codigo"?: string,"creado_en"?: string,"creado_por"?: string | null,"id"?: string,"nombre"?: string,"tipo"?: Database["public"]['Enums']["tipo_grupo"]
                   }
                   Relationships: [
                     {
       foreignKeyName: "grupos_anfitrion_fkey"
       columns: ["anfitrion"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "grupos_creado_por_fkey"
+      columns: ["creado_por"]
 isOneToOne: false
       referencedRelation: "perfiles"
       referencedColumns: ["id"]

@@ -19,7 +19,7 @@ async function grupoParaRepartir(
   grupoId: string,
 ): Promise<Grupo | "no_sos_parte" | "sin_respuesta"> {
   const [grupo, integrantes] = await Promise.all([
-    supabase.from("grupos").select("id, nombre, tipo, codigo, anfitrion, creado_en").eq("id", grupoId).maybeSingle(),
+    supabase.from("grupos").select("id, nombre, tipo, codigo, anfitrion, creado_por, creado_en").eq("id", grupoId).maybeSingle(),
     supabase.rpc("integrantes_de_mis_grupos"),
   ]);
   if (grupo.error || integrantes.error) return "sin_respuesta";
@@ -31,6 +31,7 @@ async function grupoParaRepartir(
     tipo: g.tipo,
     codigo: g.codigo,
     anfitrion: g.anfitrion,
+    creadoPor: g.creado_por,
     creadoEn: g.creado_en,
     integrantes: integrantes.data
       .filter((i) => i.grupo_id === g.id && i.activo)

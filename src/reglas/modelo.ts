@@ -57,8 +57,10 @@ export interface Grupo {
   seFueron: { id: MiembroId; nombre: string }[];
   /** Código para invitar. Lo ven todos los del grupo. */
   codigo: string;
-  /** Quien lo administra: lo puede borrar y cuenta para el límite del plan gratis. */
+  /** Quien lo administra: lo puede borrar. Si se va, pasa a otra persona. */
   anfitrion: string | null;
+  /** Quien lo creó: no cambia aunque lo administre otra persona. */
+  creadoPor: string | null;
   creadoEn: string;
   /** Gastos saldados que no se mandaron porque el plan gratis muestra los últimos 10. */
   saldadosOcultos: number;
@@ -154,8 +156,8 @@ export function soyAnfitrion(estado: Estado, grupo: Grupo): boolean {
 export function puedeCrearGrupo(estado: Estado): boolean {
   const u = estado.usuario;
   if (!u) return false;
-  // Cuentan los que administra; unirse a grupos de otros no tiene límite.
-  return estado.grupos.filter((g) => g.anfitrion === u.id).length < LIMITE_GRUPOS[u.plan];
+  // Cuentan los que creó y sigue administrando. Unirse a otros, o heredar uno, no tiene límite.
+  return estado.grupos.filter((g) => g.anfitrion === u.id && g.creadoPor === u.id).length < LIMITE_GRUPOS[u.plan];
 }
 
 export interface DatosGrupo {
@@ -526,6 +528,23 @@ export function recortarHistorial(estado: Estado): Estado {
     gastos: estado.gastos.filter((g) => !ocultos.has(g.id)),
     pagos: estado.pagos.filter((p) => !ocultos.has(p.gastoId)),
   };
+}
+
+/**
+ * Qué decir cuando mi saldo en el grupo da cero. Puede dar cero con gastos pendientes: si yo te
+ * tengo que pasar lo mismo que vos a mí, se compensa, pero cada gasto se salda por su lado.
+ */
+export function situacionEnCero(
+  estado: Estado,
+  grupoId: string,
+  yo: MiembroId,
+): { texto: string; tengoPendientes: boolean } {
+  const tipos = gastosDe(estado, grupoId).map((g) => situacionPara(estado, g, yo).tipo);
+  const mios = tipos.filter((t) => t === "tengo_que_pasar" || t === "me_tienen_que_pasar").length;
+  if (mios > 0) {
+    return { texto: mios === 1 ? "Queda 1 gasto por saldar" : `Quedan ${mios} gastos por saldar`, tengoPendientes: true };
+  }
+  return { texto: tipos.includes("entre_otros") ? "Estás a mano" : "Están a mano", tengoPendientes: false };
 }
 
 /** Pagos confirmados del grupo, en el formato que usa el cálculo de saldos. */

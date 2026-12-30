@@ -107,6 +107,21 @@ test("plan gratis: un grupo creado; unirse a otros no tiene límite", async () =
   assert.equal(unirse.error, null);
 });
 
+test("plan gratis: heredar un grupo no gasta el lugar; dejar el propio lo libera", async () => {
+  const [hugo, ines] = [await personaConPerfil("Hugo"), await personaConPerfil("Ines")];
+  const { data: id } = await crear(hugo, "Depto", "grupo");
+  const { data: g } = await hugo.base.from("grupos").select("codigo, creado_por").eq("id", id!).single();
+  assert.equal(g!.creado_por, hugo.id);
+  await ines.base.rpc("unirse_a_grupo", { p_codigo: g!.codigo });
+  assert.equal((await hugo.base.rpc("salir_de_grupo", { p_grupo: id! })).error, null);
+
+  const heredado = await ines.base.from("grupos").select("anfitrion, creado_por").eq("id", id!).single();
+  assert.deepEqual(heredado.data, { anfitrion: ines.id, creado_por: hugo.id });
+  assert.equal((await crear(ines, "El mío")).error, null);
+  assert.equal((await crear(ines, "Otro más")).error?.message, "limite_de_grupos");
+  assert.equal((await crear(hugo, "Uno nuevo")).error, null);
+});
+
 test("dos pedidos a la vez no pasan el límite del plan gratis", async () => {
   const dani = await personaConPerfil("Dani");
   const r = await Promise.all([crear(dani, "Uno"), crear(dani, "Dos"), crear(dani, "Tres")]);

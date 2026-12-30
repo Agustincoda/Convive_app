@@ -40,7 +40,7 @@ export const leerSesion = cache(async (): Promise<Sesion> => {
       .select("nombre, ingreso_centavos, alias, plan, tutorial_visto, creado_en")
       .eq("id", id)
       .maybeSingle(),
-    supabase.from("grupos").select("id, nombre, tipo, codigo, anfitrion, creado_en").order("creado_en"),
+    supabase.from("grupos").select("id, nombre, tipo, codigo, anfitrion, creado_por, creado_en").order("creado_en"),
     supabase.rpc("integrantes_de_mis_grupos"),
     leerGastos(supabase),
   ]);
@@ -72,6 +72,7 @@ export const leerSesion = cache(async (): Promise<Sesion> => {
         tipo: g.tipo,
         codigo: g.codigo,
         anfitrion: g.anfitrion,
+        creadoPor: g.creado_por,
         creadoEn: g.creado_en,
         integrantes: todos
           .filter((i) => i.grupo_id === g.id && i.activo)

@@ -24,6 +24,7 @@ import {
   puedoBorrarGasto,
   recortarHistorial,
   repartoSugerido,
+  situacionEnCero,
   situacionPara,
   soyAnfitrion,
   validarGasto,
@@ -72,6 +73,7 @@ function conGrupo(
   tipo: TipoEspacio,
   otros: [nombre: string, ingreso: number | null][],
   anfitrion: string | null = YO,
+  creadoPor: string | null = anfitrion,
 ): { estado: Estado; grupo: Grupo } {
   const u = estado.usuario!;
   const personas = [[YO, u.nombre, u.ingresoCentavos] as const, ...otros.map(([n, i]) => [n.toLowerCase(), n, i] as const)];
@@ -83,6 +85,7 @@ function conGrupo(
     tipo,
     codigo: "ABCD2345",
     anfitrion,
+    creadoPor,
     seFueron: [],
     saldadosOcultos: 0,
     creadoEn: "2026-12-10T12:00:00.000Z",
@@ -160,11 +163,15 @@ test("Premium habilita más grupos e historial completo", () => {
   assert.equal(puedeVerHistorialCompleto(premium), true);
 });
 
-test("plan gratis: cuentan los grupos que administrás, no a los que te uniste", () => {
+test("plan gratis: cuentan los grupos que creaste, no a los que te uniste ni los que heredaste", () => {
   assert.equal(puedeCrearGrupo(conCuenta()), true);
   const { estado } = conGrupo(conCuenta(), "grupo", [["Ana", null]], "ana");
   assert.equal(puedeCrearGrupo(estado), true);
   assert.equal(puedeCrearGrupo(conGrupo(estado, "pareja", []).estado), false);
+  // Ana lo creó, se fue y ahora lo administro yo: no me gasta el lugar.
+  const heredado = conGrupo(conCuenta(), "grupo", [], YO, "ana").estado;
+  assert.equal(puedeCrearGrupo(heredado), true);
+  assert.equal(puedeCrearGrupo(conGrupo(heredado, "pareja", []).estado), false);
 });
 
 test("estoy en el grupo solo si figuro entre sus integrantes", () => {
@@ -367,6 +374,24 @@ test("lo que me toca pasar: por gasto, primero lo más viejo, y se va al avisar"
   // Con «Ya te pagué» deja de figurar, aunque falte que confirmen.
   assert.deepEqual(partesPorPasar(conPago(comoAna, gasto, ana, "avisado")).map((p) => p.gasto.id), [hielo.id]);
   assert.deepEqual(partesPorPasar({ ...comoAna, usuario: null }), []);
+});
+
+test("saldo en cero: no dice que están a mano si quedan gastos por saldar", () => {
+  const { estado: e0, grupo, gasto, yo, ana, beto } = asado();
+  const cero = (e: Estado) => situacionEnCero(e, grupo.id, yo);
+  // Ana y Beto pagaron otro asado igual cada uno: con cada uno se compensa, pero son tres gastos.
+  const otro = { ...gastoBase, descripcion: "Otro asado", montoCentavos: 150_000_00 };
+  const { estado: e1, gasto: deAna } = conGasto(e0, grupo, { ...otro, pagadoPor: ana });
+  const { estado: e2, gasto: deBeto } = conGasto(e1, grupo, { ...otro, pagadoPor: beto });
+  assert.deepEqual(cuentasConCadaUno(yo, gastosDe(e2, grupo.id), pagosConfirmados(e2, grupo.id)), {});
+  assert.deepEqual(cero(e2), { texto: "Quedan 3 gastos por saldar", tengoPendientes: true });
+
+  // Saldado lo mío, queda lo que se tienen que pasar entre Ana y Beto.
+  let e = conPago(conPago(e2, gasto, ana, "confirmado"), gasto, beto, "confirmado");
+  e = conPago(conPago(e, deAna, yo, "confirmado"), deBeto, yo, "confirmado");
+  assert.deepEqual(cero(e), { texto: "Estás a mano", tengoPendientes: false });
+  e = conPago(conPago(e, deAna, beto, "confirmado"), deBeto, ana, "confirmado");
+  assert.deepEqual(cero(e), { texto: "Están a mano", tengoPendientes: false });
 });
 
 test("borrar un gasto: solo quien lo cargó y mientras no haya pagos", () => {

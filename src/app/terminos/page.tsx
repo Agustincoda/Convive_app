@@ -63,7 +63,7 @@ export default function Terminos() {
 
       <Seccion titulo="6. Plan gratis y Premium">
         <ul>
-          <li>El plan gratis permite administrar un grupo. Unirse a grupos de otros no tiene límite.</li>
+          <li>El plan gratis permite crear un grupo. Unirse a grupos de otros, o pasar a administrarlos, no tiene límite.</li>
           <li>
             Premium es una <strong>compra única</strong>: no es una suscripción y no se renueva ni se debita sola. Vale
             para la cuenta que lo compra.

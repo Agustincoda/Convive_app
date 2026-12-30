@@ -20,6 +20,7 @@ import {
   soyAnfitrion,
   rutaDeInvitacion,
   pagosConfirmados,
+  situacionEnCero,
   situacionPara,
   listaDeGastos,
   puedeVerHistorialCompleto,
@@ -126,14 +127,16 @@ function BloqueSaldo({
   const cuentas = cuentasConCadaUno(yo, gastos, pagosConfirmados(estado, grupo.id));
   const total = Object.values(cuentas).reduce((s, v) => s + v, 0);
   const personas = Object.keys(cuentas);
+  const enCero = situacionEnCero(estado, grupo.id, yo);
+  const seCompensa = total === 0 && enCero.tengoPendientes;
 
   let titulo: string;
-  if (personas.length === 0) titulo = gastos.length ? "Están a mano" : "Todavía no hay cuentas";
+  if (gastos.length === 0) titulo = "Todavía no hay cuentas";
   else if (personas.length === 1 && total > 0) titulo = `${nombres[personas[0]]} te tiene que pasar`;
   else if (personas.length === 1 && total < 0) titulo = `Le tenés que pasar a ${nombres[personas[0]]}`;
   else if (total > 0) titulo = "En total te tienen que pasar";
   else if (total < 0) titulo = "En total tenés que pasar";
-  else titulo = "En total quedan a mano";
+  else titulo = enCero.texto;
 
   // En pareja con todos los ingresos cargados, mostramos cuánto pone cada uno (lo calcula la base).
   const conPorcentaje = integrantes.every((i) => i.porcentaje !== null);
@@ -144,9 +147,19 @@ function BloqueSaldo({
 
   return (
     <section className="rounded-3xl bg-vino p-6 text-sobre-vino" aria-label="Saldo">
-      <p>{titulo}</p>
-      {(personas.length > 0 || gastos.length > 0) && (
-        <MontoGrande texto={formatearPesos(Math.abs(total))} />
+      {seCompensa ? (
+        // Un «$ 0» grande haría pensar que no queda nada por hacer.
+        <>
+          <p className="font-titulo text-3xl font-semibold">{titulo}</p>
+          <p className="mt-2">
+            Lo que te toca pasar y lo que te tienen que pasar es lo mismo, pero cada gasto se salda por su lado.
+          </p>
+        </>
+      ) : (
+        <>
+          <p>{titulo}</p>
+          {gastos.length > 0 && <MontoGrande texto={formatearPesos(Math.abs(total))} />}
+        </>
       )}
       {personas.length > 1 && (
         <ul className="mt-4 flex flex-col gap-1 text-sm">
