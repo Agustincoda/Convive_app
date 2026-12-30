@@ -484,7 +484,11 @@ export function puedoBorrarGasto(estado: Estado, gasto: GastoGuardado): boolean 
   return gasto.cargadoPor === estado.usuario?.id && pagosDelGasto(estado, gasto.id).length === 0;
 }
 
-/** Cuántos gastos saldados se muestran en la lista del grupo con el plan gratis. */
+/**
+ * Cuántos gastos saldados se ven en cada grupo con el plan gratis. Los demás no salen de la base
+ * (ver gastos_ocultos en las migraciones): si cambia este número, cambia también allá. Un gasto
+ * saldado no mueve ningún saldo, así que no mandarlo no altera las cuentas.
+ */
 export const SALDADOS_A_MOSTRAR = 10;
 
 /** Cuándo quedó saldado un gasto: la última confirmación (o la fecha del gasto si no había nada que pasar). */
@@ -507,26 +511,6 @@ export function listaDeGastos(estado: Estado, grupoId: string, limite = SALDADOS
     pendientes,
     saldados: saldados.slice(0, limite),
     saldadosSinMostrar: Math.max(0, saldados.length - limite),
-  };
-}
-
-/**
- * Con el plan gratis, el servidor manda solo los últimos 10 gastos saldados de cada grupo.
- * Un gasto saldado no cambia ningún saldo, así que sacarlo no altera las cuentas.
- */
-export function recortarHistorial(estado: Estado): Estado {
-  if (puedeVerHistorialCompleto(estado)) return estado;
-  const ocultos = new Set<string>();
-  const grupos = estado.grupos.map((g) => {
-    const saldados = listaDeGastos(estado, g.id, Infinity).saldados;
-    for (const gasto of saldados.slice(SALDADOS_A_MOSTRAR)) ocultos.add(gasto.id);
-    return { ...g, saldadosOcultos: Math.max(0, saldados.length - SALDADOS_A_MOSTRAR) };
-  });
-  return {
-    ...estado,
-    grupos,
-    gastos: estado.gastos.filter((g) => !ocultos.has(g.id)),
-    pagos: estado.pagos.filter((p) => !ocultos.has(p.gastoId)),
   };
 }
 

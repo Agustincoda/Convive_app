@@ -33,6 +33,10 @@ export default function Terminos() {
           <li>Tenés que ser mayor de 18 años.</li>
           <li>Entrás con tu cuenta de Google. Cuidala: lo que se haga desde ella corre por tu cuenta.</li>
           <li>Los datos que cargás tienen que ser tuyos y verdaderos, sobre todo el alias o CVU.</li>
+          <li>
+            Podés borrar la cuenta desde tu perfil si no te falta pasar ningún pago. Lo que te tenían que pasar queda
+            como saldado en la app, y si tenías Premium, se pierde.
+          </li>
         </ul>
       </Seccion>
 

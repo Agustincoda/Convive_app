@@ -151,14 +151,14 @@ isOneToOne: false
                   ]
                 },"perfiles": {
                   Row: {
-                    "alias": string,"creado_en": string,"id": string,"ingreso_centavos": number | null,"moneda": Database["public"]['Enums']["moneda"],"nombre": string,"plan": Database["public"]['Enums']["plan"],"tutorial_visto": boolean
+                    "alias": string,"borrado_en": string | null,"creado_en": string,"id": string,"ingreso_centavos": number | null,"moneda": Database["public"]['Enums']["moneda"],"nombre": string,"plan": Database["public"]['Enums']["plan"],"tutorial_visto": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "alias"?: string,"creado_en"?: string,"id": string,"ingreso_centavos"?: number | null,"moneda"?: Database["public"]['Enums']["moneda"],"nombre": string,"plan"?: Database["public"]['Enums']["plan"],"tutorial_visto"?: boolean
+                    "alias"?: string,"borrado_en"?: string | null,"creado_en"?: string,"id": string,"ingreso_centavos"?: number | null,"moneda"?: Database["public"]['Enums']["moneda"],"nombre": string,"plan"?: Database["public"]['Enums']["plan"],"tutorial_visto"?: boolean
                   }
                   Update: {
-                    "alias"?: string,"creado_en"?: string,"id"?: string,"ingreso_centavos"?: number | null,"moneda"?: Database["public"]['Enums']["moneda"],"nombre"?: string,"plan"?: Database["public"]['Enums']["plan"],"tutorial_visto"?: boolean
+                    "alias"?: string,"borrado_en"?: string | null,"creado_en"?: string,"id"?: string,"ingreso_centavos"?: number | null,"moneda"?: Database["public"]['Enums']["moneda"],"nombre"?: string,"plan"?: Database["public"]['Enums']["plan"],"tutorial_visto"?: boolean
                   }
                   Relationships: [
                     
@@ -181,6 +181,9 @@ isOneToOne: false
 "borrar_grupo":
 { Args: { "p_grupo": string }; Returns: undefined
                            },
+"borrar_mi_cuenta":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "cargar_gasto":
 { Args: { "p_categoria": string,"p_descripcion": string,"p_grupo": string,"p_modo": Database["public"]['Enums']["modo_reparto"],"p_monto": number,"p_pagado_por": string,"p_partes": Json }; Returns: string
                            },
@@ -198,6 +201,11 @@ isOneToOne: false
                            },
 "es_integrante":
 { Args: { "p_grupo": string }; Returns: boolean
+                           },
+"gastos_ocultos":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "gasto_id": string,"grupo_id": string
+            }[]
                            },
 "integrantes_de_mis_grupos":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -218,6 +226,14 @@ isOneToOne: false
                            },
 "rechazar_pago":
 { Args: { "p_de": string,"p_gasto": string }; Returns: undefined
+                           },
+"reparto_coincide":
+{ Args: { "p_modo": Database["public"]['Enums']["modo_reparto"],"p_monto": number,"p_partes": Json }; Returns: boolean
+                           },
+"saldados_ocultos":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "cantidad": number,"grupo_id": string
+            }[]
                            },
 "salir_de_grupo":
 { Args: { "p_grupo": string }; Returns: undefined

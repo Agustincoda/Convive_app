@@ -22,7 +22,6 @@ import {
   puedeSalir,
   puedeVerHistorialCompleto,
   puedoBorrarGasto,
-  recortarHistorial,
   repartoSugerido,
   situacionEnCero,
   situacionPara,
@@ -419,15 +418,15 @@ test("lista: pendientes arriba y solo los últimos 10 saldados, por fecha en que
   assert.equal(lista.saldados[0].descripcion, "Gasto 1");
   assert.equal(lista.saldados[9].descripcion, "Gasto 10");
 
-  // Gratis: el servidor no manda los 2 más viejos, y el saldo no cambia.
-  const recortado = recortarHistorial(e);
-  assert.equal(gastosDe(recortado, grupo.id).length, 11);
-  assert.equal(recortado.grupos[0].saldadosOcultos, 2);
-  assert.ok(recortado.pagos.every((p) => recortado.gastos.some((g) => g.id === p.gastoId)));
+  // La base no manda los 2 más viejos con el plan gratis: sin ellos, el saldo es el mismo.
+  const viejos = new Set(listaDeGastos(e, grupo.id, Infinity).saldados.slice(10).map((g) => g.id));
+  const sinViejos: Estado = {
+    ...e,
+    gastos: e.gastos.filter((g) => !viejos.has(g.id)),
+    pagos: e.pagos.filter((p) => !viejos.has(p.gastoId)),
+  };
   const saldo = (x: Estado) => cuentasConCadaUno(YO, gastosDe(x, grupo.id), pagosConfirmados(x, grupo.id));
-  assert.deepEqual(saldo(recortado), saldo(e));
-  // Premium: viaja todo.
-  assert.equal(recortarHistorial(conPerfil(e, { plan: "premium" })).gastos.length, 13);
+  assert.deepEqual(saldo(sinViejos), saldo(e));
 });
 
 // ---------------------------------------------------------------------------

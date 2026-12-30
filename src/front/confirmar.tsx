@@ -1,15 +1,21 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Boton } from "@/front/ui";
 
-export interface Pregunta {
+interface Cartel {
   titulo: string;
-  texto: string;
-  /** Lo que dice el botón que sigue adelante: «Borrar», «Sí, me pagó». */
-  aceptar: string;
-  alAceptar: () => void;
+  texto: ReactNode;
 }
+
+/** Una pregunta tiene qué hacer al aceptar. Sin eso es un aviso: solo se puede cerrar. */
+export type Pregunta =
+  | (Cartel & {
+      /** Lo que dice el botón que sigue adelante: «Borrar», «Sí, me pagó». */
+      aceptar: string;
+      alAceptar: () => void;
+    })
+  | (Cartel & { aceptar?: undefined });
 
 /**
  * Cartel para confirmar algo que no se puede deshacer. La pantalla lo deja siempre puesto y le pasa
@@ -41,23 +47,25 @@ export function Confirmar({ pregunta, alCerrar }: { pregunta: Pregunta | null; a
           <h2 id="confirmar-titulo" className="font-titulo text-xl font-semibold wrap-anywhere">
             {pregunta.titulo}
           </h2>
-          <p id="confirmar-texto" className="text-tinta-suave">
+          <div id="confirmar-texto" className="text-tinta-suave">
             {pregunta.texto}
-          </p>
+          </div>
           {/* «Cancelar» va primero: es el que queda elegido al abrir. */}
           <div className="mt-2 flex gap-2">
             <Boton variante="secundario" className="flex-1 px-3! py-3!" onClick={alCerrar}>
-              Cancelar
+              {pregunta.aceptar ? "Cancelar" : "Entendido"}
             </Boton>
-            <Boton
-              className="flex-1 px-3! py-3!"
-              onClick={() => {
-                alCerrar();
-                pregunta.alAceptar();
-              }}
-            >
-              {pregunta.aceptar}
-            </Boton>
+            {pregunta.aceptar && (
+              <Boton
+                className="flex-1 px-3! py-3!"
+                onClick={() => {
+                  alCerrar();
+                  pregunta.alAceptar();
+                }}
+              >
+                {pregunta.aceptar}
+              </Boton>
+            )}
           </div>
         </div>
       )}

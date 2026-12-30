@@ -49,7 +49,10 @@ export default function Privacidad() {
             conoce su propio ingreso puede calcular el tuyo a partir del porcentaje.
           </li>
           <li>Quien tiene el código de un grupo ve su nombre y el de quien lo administra antes de unirse.</li>
-          <li>Si te vas de un grupo, tu nombre queda en los gastos en los que estabas.</li>
+          <li>
+            Si te vas de un grupo, tu nombre queda en los gastos en los que estabas. Si borrás la cuenta, en su lugar
+            dice «Cuenta borrada».
+          </li>
         </ul>
       </Seccion>
 
@@ -77,8 +80,8 @@ export default function Privacidad() {
 
       <Seccion titulo="6. Cuánto tiempo los guardamos">
         <p>
-          Mientras tengas la cuenta. Si pedís borrarla, se borran tu perfil, tus ingresos y los gastos que pagaste o
-          cargaste. De las compras conservamos el registro del pago, sin tu nombre, el tiempo que exigen las normas
+          Mientras tengas la cuenta. Si la borrás, se borran tu mail, tu nombre, tu ingreso y tu alias. Los gastos que
+          compartiste siguen en el grupo, sin tu nombre, para no cambiarles las cuentas a los demás. De las compras conservamos el registro del pago, sin tu nombre, el tiempo que exigen las normas
           contables e impositivas.
         </p>
       </Seccion>
@@ -92,8 +95,8 @@ export default function Privacidad() {
 
       <Seccion titulo="8. Tus derechos">
         <p>
-          Podés ver y corregir tu nombre, tu ingreso y tu alias desde tu perfil. Para pedir una copia de tus datos,
-          corregir otros o borrar la cuenta, escribinos a {RESPONSABLE.mail} desde el mail con el que entrás.
+          Podés ver y corregir tu nombre, tu ingreso y tu alias, y borrar la cuenta, desde tu perfil. Para pedir una
+          copia de tus datos o corregir otros, escribinos a {RESPONSABLE.mail} desde el mail con el que entrás.
         </p>
         <p>
           El acceso a tus datos es gratuito una vez cada seis meses, salvo que demuestres un interés legítimo para

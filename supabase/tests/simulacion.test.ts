@@ -23,6 +23,7 @@ const NOMBRES = ["Ana", "Beto", "Caro", "Dani", "Eli", "Fede"];
 /** Lo que la base puede contestar cuando dos personas se cruzan. Cualquier otro error es una falla. */
 const ESPERADOS = [
   "partes_invalidas", "sin_parte", "ya_avisada", "ya_saldada", "sin_aviso", "no_existe", "tiene_pagos",
+  "reparto_no_coincide", // alguien cambió su ingreso entre que se calculó y se cargó
 ];
 
 let gente: Persona[];

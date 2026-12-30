@@ -5,43 +5,31 @@ import { BarraSuperior } from "@/front/barra";
 import { CampoMonto } from "@/front/campo-monto";
 import { intentar } from "@/front/intentar";
 import { useReinicioAlSalir } from "@/front/useReinicioAlSalir";
-import { avisarQueSale, useSesion } from "@/front/useSesion";
+import { useSesion } from "@/front/useSesion";
 import { BotonEnviar } from "@/front/boton-enviar";
-import { Boton, Campo, Cargando, Encabezado, MensajeError, Pantalla, Tarjeta } from "@/front/ui";
-import { cerrarSesion, editarPerfil } from "@/back/acciones/cuenta";
+import { Campo, Cargando, Encabezado, MensajeError, Pantalla, Tarjeta } from "@/front/ui";
+import { editarPerfil } from "@/back/acciones/cuenta";
 import type { Usuario } from "@/reglas/modelo";
 import { formatearEntrada } from "@/reglas/moneda";
 import { parsearMonto } from "@/reglas/reparto";
+import { QuienSos, SalirDeConvive } from "./cuenta";
 import { TuPlan } from "./plan";
 
-/** Perfil: datos que se usan en todos los grupos, plan (Gratis o Premium) y cerrar sesión. */
+/** Perfil: quién sos, datos que se usan en todos los grupos, plan, cerrar sesión y borrar la cuenta. */
 export function Perfil({ precioPremium, pie }: { precioPremium: number | null; pie: ReactNode }) {
   const sesion = useSesion();
-  const [saliendo, empezar] = useTransition();
   const [vuelta, terminar] = useReinicioAlSalir();
   if (!sesion) return <Cargando />;
-  const { usuario } = sesion;
+  const { estado, usuario } = sesion;
 
   return (
     <Pantalla>
       <BarraSuperior volverA="/inicio" textoVolver="Mis grupos" />
-      <Encabezado
-        titulo="Tu perfil"
-        bajada={usuario.email ? `Entrás con Google: ${usuario.email}` : "Entrás con Google."}
-      />
+      <Encabezado titulo="Tu perfil" />
+      <QuienSos usuario={usuario} />
       <TusDatos key={vuelta} usuario={usuario} alGuardar={terminar} />
       <TuPlan usuario={usuario} precio={precioPremium} />
-      <Boton
-        variante="suave"
-        className="self-center text-tinta-suave"
-        disabled={saliendo}
-        onClick={() => {
-          avisarQueSale();
-          empezar(() => cerrarSesion());
-        }}
-      >
-        Cerrar sesión
-      </Boton>
+      <SalirDeConvive estado={estado} usuario={usuario} />
       {pie}
     </Pantalla>
   );

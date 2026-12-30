@@ -1,7 +1,7 @@
 "use server";
 
 /**
- * La cuenta: entrar con Google, salir y el perfil.
+ * La cuenta: entrar con Google, salir, el perfil y borrarla.
  *
  * Una acción del servidor es una función que la pantalla llama como si fuera local, pero corre acá
  * (parecido a un método de un @RestController, sin escribir la URL ni el JSON). Cualquiera puede
@@ -14,7 +14,7 @@ import { redirect } from "next/navigation";
 import { cookiesDeSesion } from "@/back/supabase/configuracion";
 import { conectar } from "@/back/supabase/servidor";
 import { esRutaDeInvitacion, validarPerfil, type DatosPerfil } from "@/reglas/modelo";
-import { conSesion, NO_SE_GUARDO, revisar, type Resultado } from "./comun";
+import { conSesion, NO_SE_GUARDO, rechazo, revisar, type Resultado } from "./comun";
 
 /** Adónde volver después de Google, si se estaba aceptando una invitación. La lee auth/callback. */
 const COOKIE_DESTINO = "convive-despues-de-entrar";
@@ -75,6 +75,20 @@ export async function editarPerfil(entrada: DatosPerfil): Promise<Resultado> {
   if (error || data.length === 0) return { ok: false, error: NO_SE_GUARDO };
   revalidatePath("/", "layout");
   return { ok: true };
+}
+
+/**
+ * Borra la cuenta de quien la pide: la función de la base no recibe de quién, lo saca de la sesión.
+ * Si le falta pasar un pago, la base dice que no.
+ */
+export async function borrarMiCuenta(): Promise<Resultado> {
+  const { supabase, id, motivo } = await conSesion();
+  if (!id) return { ok: false, error: motivo };
+  const { error } = await supabase.rpc("borrar_mi_cuenta");
+  if (error) return rechazo(error.message);
+  await supabase.auth.signOut({ scope: "local" }); // la cuenta ya no está: esto limpia las cookies
+  revalidatePath("/", "layout");
+  redirect("/");
 }
 
 /** «Saltear la guía»: no vuelve a aparecer. (Cargar el primer gasto también la completa, en la base.) */

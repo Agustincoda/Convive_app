@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { cache } from "react";
 import { conectar } from "@/back/supabase/servidor";
 import { leerGastos } from "./gastos";
-import { recortarHistorial, type Estado, type Grupo, type Integrante } from "@/reglas/modelo";
+import type { Estado, Grupo, Integrante } from "@/reglas/modelo";
 
 /**
  * Las tres situaciones posibles de quien abre la app. Es una «unión discriminada»: como una
@@ -34,7 +34,7 @@ export const leerSesion = cache(async (): Promise<Sesion> => {
 
   // Las consultas salen juntas (como lanzar varios CompletableFuture y esperarlos a todos).
   // La base devuelve solo lo de los grupos de los que es parte.
-  const [perfil, grupos, integrantes, movimientos] = await Promise.all([
+  const [perfil, grupos, integrantes, ocultos, movimientos] = await Promise.all([
     supabase
       .from("perfiles")
       .select("nombre, ingreso_centavos, alias, plan, tutorial_visto, creado_en")
@@ -42,9 +42,10 @@ export const leerSesion = cache(async (): Promise<Sesion> => {
       .maybeSingle(),
     supabase.from("grupos").select("id, nombre, tipo, codigo, anfitrion, creado_por, creado_en").order("creado_en"),
     supabase.rpc("integrantes_de_mis_grupos"),
+    supabase.rpc("saldados_ocultos"),
     leerGastos(supabase),
   ]);
-  const error = perfil.error ?? grupos.error ?? integrantes.error;
+  const error = perfil.error ?? grupos.error ?? integrantes.error ?? ocultos.error;
   if (error) throw new Error("No pudimos leer tu cuenta.", { cause: error });
   const fila = perfil.data;
 
@@ -88,14 +89,13 @@ export const leerSesion = cache(async (): Promise<Sesion> => {
         seFueron: todos
           .filter((i) => i.grupo_id === g.id && !i.activo)
           .map((i) => ({ id: i.usuario_id, nombre: i.nombre })),
-        saldadosOcultos: 0,
+        // Con el plan gratis, la base manda solo los últimos 10 saldados y dice cuántos se guardó.
+        saldadosOcultos: ocultos.data?.find((o) => o.grupo_id === g.id)?.cantidad ?? 0,
       }),
     ),
     ...movimientos,
   };
-  // Con el plan gratis, de los saldados solo viajan los últimos 10 de cada grupo.
-  const visible = recortarHistorial(estado);
-  return { tipo: "lista", ...visible, usuario: visible.usuario! };
+  return { tipo: "lista", ...estado, usuario: estado.usuario! };
 });
 
 /** Lo que se ve de una invitación antes de aceptarla. */

@@ -48,6 +48,7 @@ const MENSAJES: Record<string, string> = {
   pagador_invalido: "Quien pagó tiene que ser del grupo.",
   partes_invalidas: "Alguien se sumó o se fue del grupo recién. Fijate cómo queda y guardalo de nuevo.",
   partes_no_suman: "Las partes no suman el total. Revisá los porcentajes.",
+  reparto_no_coincide: "Alguien cambió su ingreso recién. Fijate cómo queda el reparto y guardalo de nuevo.",
   sin_parte: "En este gasto no tenés una parte para pasar.",
   ya_avisada: "Ya avisaste que pagaste.",
   ya_saldada: "Esa parte ya está saldada.",
@@ -57,6 +58,7 @@ const MENSAJES: Record<string, string> = {
   no_lo_cargaste: "Solo quien cargó el gasto lo puede borrar.",
   tiene_pagos: "Este gasto ya tiene pagos avisados o confirmados, así que no se puede borrar.",
   hay_pendientes: "Para salir, primero tienen que quedar saldados los gastos en los que estás.",
+  te_falta_pasar: "Todavía te falta pasar algún pago. Fijate en tus grupos y después borrá la cuenta.",
   no_sos_anfitrion: "Solo quien administra el grupo lo puede borrar.",
 };
 

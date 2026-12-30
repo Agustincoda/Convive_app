@@ -61,7 +61,6 @@ npm audit
 
 - Límite propio de intentos por persona, por ejemplo al probar códigos de invitación. Hoy quedan los límites generales de Supabase y Vercel.
 - Cambiar el código de invitación de un grupo si se filtró.
-- Borrar la cuenta desde el perfil. Por ahora se pide por mail.
 - Anular los scripts sin firma (`'unsafe-inline'`): Next arma parte de cada página por adelantado y no los puede firmar uno por uno.
 - Verificación en dos pasos en las cuentas de GitHub, Vercel, Supabase y Mercado Pago de quienes administran.
 - Copias de seguridad: revisar qué incluye el plan de Supabase antes de tener usuarios reales.
